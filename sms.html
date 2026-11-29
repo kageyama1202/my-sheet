@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- VERSION: 2026-11-29 送信リストの未送信分を編集可能に -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -79,6 +80,11 @@ textarea:focus{outline:none;border-color:#aaa;background:#fff;}
 .header-bar .hb-title{font-size:13px;font-weight:600;color:#555;flex:1;text-align:center;}
 .hb-btn{display:flex;align-items:center;gap:4px;font-size:12px;padding:6px 10px;border:1px solid #e0e0e0;border-radius:8px;background:#fff;color:#555;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}
 .hb-btn:active{background:#f5f5f5;}
+.edit-ta{margin-bottom:8px;}
+.edit-row{display:flex;gap:8px;margin-top:8px;}
+.edit-row .btn-sm{flex:1;padding:9px;}
+.btn-sm.primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a;}
+.ver-label{text-align:center;font-size:10px;color:#bbb;padding:8px 0 20px;}
 </style>
 </head>
 <body>
@@ -134,6 +140,8 @@ textarea:focus{outline:none;border-color:#aaa;background:#fff;}
   </button>
 </div>
 
+<div class="ver-label">sms.html v2026-11-29</div>
+
 <script>
 var DB_TPL  = 'app_sms_templates';
 var DB_LIST = 'app_sms_list';
@@ -148,6 +156,8 @@ var currentOyaName = '';
 var currentShumoku = '';
 var currentSekoDate = '';
 var defaultTplEnsured = false;
+var editingKey = null;
+var editDraft = {};
 
 // 認証はlogin.html/viewer.htmlで完了済み（トークン方式）。ここでの匿名ログインは行わない。
 db = scopedDatabase(firebase.database());
@@ -315,12 +325,30 @@ function renderList() {
   pending.concat(done).forEach(function(item){
     var div = document.createElement('div');
     div.className = 'send-card' + (item.done ? ' done' : '');
+    if (!item.done && editingKey === item.fbKey) {
+      div.innerHTML =
+        '<div class="field-row"><span class="field-label"><i class="ti ti-user" style="font-size:14px"></i></span>'+
+          '<input type="text" id="edit-label" value="'+escHtml(editDraft.label)+'" placeholder="メモ"></div>'+
+        '<div class="field-row"><span class="field-label"><i class="ti ti-phone" style="font-size:14px"></i></span>'+
+          '<input type="tel" id="edit-tel" value="'+escHtml(editDraft.tel)+'" placeholder="送信先電話番号"></div>'+
+        '<textarea class="edit-ta" id="edit-body" rows="8">'+escHtml(editDraft.body)+'</textarea>'+
+        '<div class="edit-row">'+
+          '<button class="btn-sm primary" onclick="saveEdit(\''+item.fbKey+'\')">保存</button>'+
+          '<button class="btn-sm" onclick="cancelEdit()">キャンセル</button>'+
+        '</div>';
+      ['label','tel','body'].forEach(function(f){
+        div.querySelector('#edit-'+f).addEventListener('input', function(e){ editDraft[f] = e.target.value; });
+      });
+      el.appendChild(div);
+      return;
+    }
     var smsUrl = 'sms:'+item.tel+'?body='+encodeURIComponent(item.body);
     var caseTag = item.caseKey ? '<span class="casekey-badge">🔑 '+item.caseKey.substring(0,8)+'...</span>' : '';
     div.innerHTML =
       '<div class="send-header">'+
         '<span class="send-label">'+(item.label||'（メモなし）')+caseTag+'</span>'+
         (item.done ? '<span class="done-badge"><i class="ti ti-check"></i> 送信済</span>' : '')+
+        (!item.done ? '<button class="btn-icon" onclick="startEdit(\''+item.fbKey+'\')" aria-label="編集"><i class="ti ti-pencil" style="font-size:13px"></i></button>' : '')+
         '<button class="btn-icon" onclick="removeItem(\''+item.fbKey+'\')" aria-label="削除"><i class="ti ti-x" style="font-size:13px"></i></button>'+
       '</div>'+
       '<div class="send-tel"><i class="ti ti-phone" style="font-size:12px;vertical-align:-1px;margin-right:3px"></i>'+item.tel+'</div>'+
@@ -340,6 +368,23 @@ function renderList() {
   });
 }
 
+function startEdit(fbKey) {
+  var item = sendList.filter(function(i){ return i.fbKey === fbKey; })[0];
+  if (!item) return;
+  editingKey = fbKey;
+  editDraft = { label:item.label||'', tel:item.tel||'', body:item.body||'' };
+  renderList();
+}
+function cancelEdit() { editingKey = null; editDraft = {}; renderList(); }
+function saveEdit(fbKey) {
+  var tel  = (editDraft.tel||'').trim().replace(/[^\d+]/g,'');
+  var body = (editDraft.body||'').trim();
+  if (!tel)  { alert('電話番号を入力してください'); return; }
+  if (!body) { alert('文章を入力してください'); return; }
+  db.ref(DB_LIST+'/'+fbKey).update({ label:(editDraft.label||'').trim(), tel:tel, body:body })
+    .then(function(){ editingKey = null; editDraft = {}; renderList(); })
+    .catch(function(e){ alert('保存エラー: '+e.message); });
+}
 function openSms(url) { window.location.href = url; return false; }
 function markDone(fbKey)  { db.ref(DB_LIST+'/'+fbKey).update({done:true}); }
 function markUndone(fbKey){ db.ref(DB_LIST+'/'+fbKey).update({done:false}); }
