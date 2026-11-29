@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-28-001 -->
+<!-- VERSION: 2026-11-29-001 -->
+<!-- 【2026-11-29 v001】注目/連絡必要/SMS/下見確認の行色を「行全体の点滅」から「左2列(No.・ステータス)だけ」に変更。備考列の交替表示(全列ぶち抜き巨大文字)を廃止。理由はaction.html右列で確認する。下見完了(1/1)の黒い行は従来どおり行全体 -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -108,61 +109,15 @@ tr.deadline-label td{height:18px;padding:0 8px;font-size:10px;font-weight:bold;b
 tr.deadline-label:hover{background:transparent !important;cursor:default !important;}
 tr.deadline-label-10 td{border-top:3px solid #d32f2f !important;color:#d32f2f;background:#fff0f0;}
 tr.deadline-label-21 td{border-top:3px solid #e65100 !important;color:#e65100;background:#fff8f0;}
-@keyframes flagBlink {
-  0%   { background-color: #fff0f5; box-shadow: inset 3px 0 0 #f48fb1; }
-  50%  { background-color: #fce4ec; box-shadow: inset 3px 0 0 #f06292; }
-  100% { background-color: #fff0f5; box-shadow: inset 3px 0 0 #f48fb1; }
-}
-tr.flagged-row { animation: flagBlink 2.5s ease-in-out infinite; }
-tr.flagged-row td { color: #880e4f !important; }
-tr.flagged-row:hover { background-color: #fce4ec !important; animation: none; box-shadow: none; }
-@keyframes contactBlink {
-  0%   { background-color: #f0fdfd; box-shadow: inset 3px 0 0 #80deea; }
-  50%  { background-color: #e0f7fa; box-shadow: inset 3px 0 0 #4dd0e1; }
-  100% { background-color: #f0fdfd; box-shadow: inset 3px 0 0 #80deea; }
-}
-tr.needs-contact-row { animation: contactBlink 2s ease-in-out infinite; }
-tr.needs-contact-row td { color: #00695c !important; }
-tr.needs-contact-row:hover { background-color: #e0f7fa !important; animation: none; box-shadow: none; }
-@keyframes smsBlink {
-  0%   { background-color: #fbe9e7; box-shadow: inset 3px 0 0 #a1887f; }
-  50%  { background-color: #f5cfc9; box-shadow: inset 3px 0 0 #6d4c41; }
-  100% { background-color: #fbe9e7; box-shadow: inset 3px 0 0 #a1887f; }
-}
-tr.sms-pending-row { animation: smsBlink 2.2s ease-in-out infinite; }
-tr.sms-pending-row td { color: #3e2723 !important; font-weight: 600; }
-tr.sms-pending-row:hover { background-color: #f5cfc9 !important; animation: none; box-shadow: none; }
-@keyframes visitCheckBlink {
-  0%   { background-color: #fff8e1; box-shadow: inset 3px 0 0 #ffb300; }
-  50%  { background-color: #ffecb3; box-shadow: inset 3px 0 0 #ff8f00; }
-  100% { background-color: #fff8e1; box-shadow: inset 3px 0 0 #ffb300; }
-}
-tr.visit-check-row { animation: visitCheckBlink 2.4s ease-in-out infinite; }
-tr.visit-check-row td { color: #6d4c00 !important; font-weight: 600; }
-tr.visit-check-row:hover { background-color: #ffecb3 !important; animation: none; box-shadow: none; }
-
-/* ★2026-10-10追加★ 備考列の交替表示(通常→注目理由→連絡内容)。理由/内容を表示している間は
-   行の色も強い色(注目=橙赤、連絡=濃い水色)に切り替えて、見落とさないようにする。 */
-@keyframes flagNoteBlink {
-  0%   { background-color: #ffe0b2; box-shadow: inset 4px 0 0 #ff9800; }
-  50%  { background-color: #ffb74d; box-shadow: inset 4px 0 0 #e65100; }
-  100% { background-color: #ffe0b2; box-shadow: inset 4px 0 0 #ff9800; }
-}
-@keyframes contactNoteBlink {
-  0%   { background-color: #b2ebf2; box-shadow: inset 4px 0 0 #00acc1; }
-  50%  { background-color: #4dd0e1; box-shadow: inset 4px 0 0 #006064; }
-  100% { background-color: #b2ebf2; box-shadow: inset 4px 0 0 #00acc1; }
-}
-tr.flagged-row.alt-flag, tr.needs-contact-row.alt-flag { animation: flagNoteBlink 1.2s ease-in-out infinite; }
-tr.flagged-row.alt-flag td, tr.needs-contact-row.alt-flag td { color: #bf360c !important; font-weight: 700; }
-tr.flagged-row.alt-contact, tr.needs-contact-row.alt-contact { animation: contactNoteBlink 1.2s ease-in-out infinite; }
-tr.flagged-row.alt-contact td, tr.needs-contact-row.alt-contact td { color: #004d40 !important; font-weight: 700; }
-tr.flagged-row.alt-flag:hover, tr.flagged-row.alt-contact:hover, tr.needs-contact-row.alt-flag:hover, tr.needs-contact-row.alt-contact:hover { animation: none; }
-tr.alt-flag .col-memo .cell-inner, tr.alt-contact .col-memo .cell-inner { font-weight: 800; }
-/* ★2026-10-14追加★ 注目/連絡の大表示(全列ぶち抜き・巨大文字) */
-td.alt-big-td{padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;cursor:pointer;}
-/* ★2026-11-06変更★ 大表示セルの文字幅が表の列幅計算に影響して住所などが見切れなくなる不具合の対策: 中身を幅0基準の内側divに入れ、セルの最小幅への寄与をゼロにする */
-td.alt-big-td .alt-big-in{display:block;width:0;min-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+/* ★2026-11-29変更★ 注目/連絡/SMS/下見確認の色は、行全体ではなく左2列(No.・手配ステータス)だけに付ける。 */
+@keyframes flagBlink{0%,100%{background-color:#fff0f5;box-shadow:inset 3px 0 0 #f48fb1;}50%{background-color:#fce4ec;box-shadow:inset 3px 0 0 #f06292;}}
+@keyframes contactBlink{0%,100%{background-color:#f0fdfd;box-shadow:inset 3px 0 0 #80deea;}50%{background-color:#e0f7fa;box-shadow:inset 3px 0 0 #4dd0e1;}}
+@keyframes smsBlink{0%,100%{background-color:#fbe9e7;box-shadow:inset 3px 0 0 #a1887f;}50%{background-color:#f5cfc9;box-shadow:inset 3px 0 0 #6d4c41;}}
+@keyframes visitCheckBlink{0%,100%{background-color:#fff8e1;box-shadow:inset 3px 0 0 #ffb300;}50%{background-color:#ffecb3;box-shadow:inset 3px 0 0 #ff8f00;}}
+tr.flagged-row td:nth-child(-n+2){animation:flagBlink 2.5s ease-in-out infinite;color:#880e4f;font-weight:700;}
+tr.needs-contact-row td:nth-child(-n+2){animation:contactBlink 2s ease-in-out infinite;color:#00695c;font-weight:700;}
+tr.sms-pending-row td:nth-child(-n+2){animation:smsBlink 2.2s ease-in-out infinite;color:#3e2723;font-weight:700;}
+tr.visit-check-row td:nth-child(-n+2){animation:visitCheckBlink 2.4s ease-in-out infinite;color:#6d4c00;font-weight:700;}
 </style>
 </head>
 <body>
@@ -172,7 +127,7 @@ td.alt-big-td .alt-big-in{display:block;width:0;min-width:100%;overflow:hidden;w
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-11-28-001</span>
+<span style="font-size:10px;color:#aaa;">v2026-11-29-001</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
 <div class="filter-panel">
@@ -222,7 +177,6 @@ var database=scopedDatabase(firebase.database());
 // 認証はlogin.html/viewer.htmlで完了済み（トークン方式）。ここでの匿名ログインは行わない。
 
 // ★2026-10-10追加★ 備考列の交替表示用カウンタ。最初のrenderTable()より前に初期化しておく必要がある。
-var altTick=0;
 
 var tooltip=document.getElementById('tooltip'),dateFrom=document.getElementById('dateFrom'),dateTo=document.getElementById('dateTo');
 var chkSekou=document.getElementById('chkSekou'),chkShitami=document.getElementById('chkShitami'),chkYotei=document.getElementById('chkYotei'),chkAiYotei=document.getElementById('chkAiYotei'),searchInput=document.getElementById('searchInput');
@@ -575,51 +529,6 @@ function getPersonalEventsInRange(from,to){var result=[];Object.keys(personalEve
 function fmtTime(s){if(!s||s.length<=10)return'終日';return s.substring(11,16);}
 function insertDeadlineLabelRow(tbody,type,dateStr,colCount){var tr=document.createElement('tr');tr.className='deadline-label '+(type==='10'?'deadline-label-10':'deadline-label-21');tr.style.pointerEvents='none';var td=document.createElement('td');td.colSpan=colCount+1;if(type==='10'){td.textContent='▲ ここまでに下見完了必須（新築SK 施工10日前デッドライン: '+dateStr+'以前の施工）';}else{td.textContent='▲ ここまでに下見完了推奨（新築 施工3週間前ボーダー: '+dateStr+'以前の施工）';}tr.appendChild(td);tbody.appendChild(tr);}
 
-// ★2026-10-10追加★ 備考列の交替表示。注目/連絡必要の行だけ、備考セルを「通常→🚩注目理由→📞連絡内容」と
-// 一定間隔で切り替え、理由/内容の表示中は行の色(alt-flag/alt-contact)も強い色に切り替える。
-// タイマーはページ全体で1つだけ(カードごとにsetIntervalを持たせると再描画のたびに増えるため)。
-// 理由/内容が未入力でもフェーズ自体は回し、「⚑ 注目」「📞 連絡必要」とだけ表示して色で目立たせる。
-function applyAltDisplay(){
-  // ★2026-10-14変更★ 注目理由/連絡内容の表示中は、その行の全セルを隠して1つの大きなセル(全列ぶち抜き)に
-  // 巨大な文字で表示する。通常フェーズでは元のセルに戻す。通常⇄大表示が交互に切り替わって点滅状に見える。
-  var rows=document.querySelectorAll('#table-body tr[data-alt-phases]');
-  for(var i=0;i<rows.length;i++){
-    var tr=rows[i];
-    var phases=tr.getAttribute('data-alt-phases').split(',');
-    var phase=phases[altTick%phases.length];
-    tr.classList.remove('alt-flag');tr.classList.remove('alt-contact');
-    var big=tr._altBigTd||null;
-    var tds=[];
-    for(var k=0;k<tr.children.length;k++){if(tr.children[k]!==big)tds.push(tr.children[k]);}
-    if(phase==='flag'||phase==='contact'){
-      var isFlag=(phase==='flag');
-      var note=(tr.getAttribute(isFlag?'data-flag-note':'data-contact-note')||'').replace(/[\r\n]+/g,' ');
-      if(!tr._origH)tr._origH=tr.getBoundingClientRect().height;
-      if(!big){
-        big=document.createElement('td');big.className='alt-big-td';
-        tr._altBigTd=big;tr.appendChild(big);
-      }
-      // 行の高さは通常表示のまま変えない(切替でガタつかないように)。通常時の高さを測って固定し、その中に収まる最大の文字サイズで1行表示する。
-      var h=Math.round(tr._origH);
-      big.colSpan=tds.length;
-      big.style.height=h+'px';
-      big.style.fontSize=Math.min(22,Math.max(13,h-8))+'px';
-      var full=(isFlag?'⚑ ':'📞 ')+(note||(isFlag?'注目':'連絡必要'));
-      var bigIn=big.firstChild;
-      if(!bigIn){bigIn=document.createElement('div');bigIn.className='alt-big-in';big.appendChild(bigIn);}
-      bigIn.textContent=full;
-      big.title=full;
-      big.style.display='';
-      for(var m=0;m<tds.length;m++)tds[m].style.display='none';
-      tr.classList.add(isFlag?'alt-flag':'alt-contact');
-    }else{
-      if(big)big.style.display='none';
-      for(var m2=0;m2<tds.length;m2++)tds[m2].style.display='';
-    }
-  }
-}
-setInterval(function(){altTick++;applyAltDisplay();},3000);
-
 function renderTable(){
 var thead=document.getElementById('table-head'),tbody=document.getElementById('table-body');thead.innerHTML="";tbody.innerHTML="";
 var today=getTodayStr(),from=dateFrom.value,to=dateTo.value;
@@ -720,18 +629,8 @@ merged.forEach(function(item,idx){
           }
         }else if(colIdx===6&&clean!==''){inner.innerHTML='<a href="tel:'+clean+'" class="link-text">'+disp+'</a>';}else{inner.textContent=disp;}
         if(colIdx!==12&&clean!==''){td.addEventListener('mouseenter',function(cc){return function(){tooltip.textContent=cc;tooltip.style.display='block';};}(cv));td.addEventListener('mousemove',function(e){tooltip.style.left=(e.clientX+15)+'px';tooltip.style.top=(e.clientY+15)+'px';});td.addEventListener('mouseleave',function(){tooltip.style.display='none';});}}td.appendChild(inner);tr.appendChild(td);}
-    // ★2026-10-10追加★ 注目/連絡必要の行は、備考列を「通常→注目理由→連絡内容」と交替表示する対象にする。
-    // 理由・内容は属性に持たせ、applyAltDisplay()(全体1タイマー)が切り替える。
-    if(obj.flagged||obj.needsContact){
-      // ★2026-10-14変更★ 注目理由・連絡内容の間に必ず通常表示(orig)を挟み、「通常⇄連絡のみ」が交互に切り替わって点滅状に見えるようにする。
-      var altPhases=['orig'];
-      if(obj.flagged){altPhases.push('flag');altPhases.push('orig');}
-      if(obj.needsContact){altPhases.push('contact');altPhases.push('orig');}
-      if(altPhases.length>2&&altPhases[altPhases.length-1]==='orig')altPhases.pop();
-      tr.setAttribute('data-alt-phases',altPhases.join(','));
-      tr.setAttribute('data-flag-note',obj.flaggedNote||'');
-      tr.setAttribute('data-contact-note',obj.needsContactNote||'');
-    }
+    // ★2026-11-29変更★ 備考の交替表示は廃止。注目理由・連絡内容は行のツールチップで見られる(詳細はaction.html右列)。
+    if(obj.flagged||obj.needsContact){var tipParts=[];if(obj.flagged)tipParts.push('⚑ '+(obj.flaggedNote||'注目'));if(obj.needsContact)tipParts.push('📞 '+(obj.needsContactNote||'連絡必要'));tr.title=tipParts.join('\n');}
     tr.addEventListener('click',function(k){return function(e){if(e.target.tagName==='A')return;openCaseModal(k,globalTasks[k],globalHeaders,globalTasks,fullData,database,renderTable);};}(key));
     tbody.appendChild(tr);
     if(!isNoSekou&&sekouDateStr!==""){var nextSekouDate2=null;for(var ni=idx+1;ni<merged.length;ni++){if(merged[ni]._type==="task"&&merged[ni].sekouDate&&merged[ni].sekouDate!=="9999-99-99"){nextSekouDate2=merged[ni].sekouDate;break;}}if(!inserted10&&sekouDateStr<=deadline10Date&&(nextSekouDate2===null||nextSekouDate2>deadline10Date)){insertDeadlineLabelRow(tbody,"10",deadline10Date,displayCols.length);inserted10=true;}if(!inserted21&&sekouDateStr<=deadline21Date&&(nextSekouDate2===null||nextSekouDate2>deadline21Date)){insertDeadlineLabelRow(tbody,"21",deadline21Date,displayCols.length);inserted21=true;}}
@@ -741,8 +640,6 @@ var countText='案件: '+taskCount+' 件　／　マイカレンダー: '+person
 if(nosekouCount>0)countText+='　（施工日なし: '+nosekouCount+' 件）';
 document.getElementById('countDisplay').textContent=countText;
 if(searchInput.value)applyTextSearch();
-// ★2026-10-10追加★ 再描画直後も現在のフェーズ(altTick)に合わせて備考列・行の色を反映する。
-applyAltDisplay();
 }
 </script>
 </body>
