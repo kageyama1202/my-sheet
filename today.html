@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-29-002 -->
+<!-- VERSION: 2026-12-01-001 -->
+<!-- 【2026-12-01 v001】CPU常時30%超の原因だった注目/連絡/SMS/下見確認の点滅アニメーション(infinite)を廃止し、静的な色に変更。表示内容・動作は同じ -->
 <!-- 【2026-11-29 v002】1/1の黒行は注目/連絡/SMSがあっても行全体を黒にする(左2列の色と両立) -->
 <!-- 【2026-11-29 v001】注目/連絡必要/SMS/下見確認の行色を「行全体の点滅」から「左2列(No.・ステータス)だけ」に変更。備考列の交替表示(全列ぶち抜き巨大文字)を廃止。理由はaction.html右列で確認する。下見完了(1/1)の黒い行は従来どおり行全体 -->
 <html lang="ja">
@@ -111,14 +112,11 @@ tr.deadline-label:hover{background:transparent !important;cursor:default !import
 tr.deadline-label-10 td{border-top:3px solid #d32f2f !important;color:#d32f2f;background:#fff0f0;}
 tr.deadline-label-21 td{border-top:3px solid #e65100 !important;color:#e65100;background:#fff8f0;}
 /* ★2026-11-29変更★ 注目/連絡/SMS/下見確認の色は、行全体ではなく左2列(No.・手配ステータス)だけに付ける。 */
-@keyframes flagBlink{0%,100%{background-color:#fff0f5;box-shadow:inset 3px 0 0 #f48fb1;}50%{background-color:#fce4ec;box-shadow:inset 3px 0 0 #f06292;}}
-@keyframes contactBlink{0%,100%{background-color:#f0fdfd;box-shadow:inset 3px 0 0 #80deea;}50%{background-color:#e0f7fa;box-shadow:inset 3px 0 0 #4dd0e1;}}
-@keyframes smsBlink{0%,100%{background-color:#fbe9e7;box-shadow:inset 3px 0 0 #a1887f;}50%{background-color:#f5cfc9;box-shadow:inset 3px 0 0 #6d4c41;}}
-@keyframes visitCheckBlink{0%,100%{background-color:#fff8e1;box-shadow:inset 3px 0 0 #ffb300;}50%{background-color:#ffecb3;box-shadow:inset 3px 0 0 #ff8f00;}}
-tr.flagged-row td:nth-child(-n+2){animation:flagBlink 2.5s ease-in-out infinite;color:#880e4f;font-weight:700;}
-tr.needs-contact-row td:nth-child(-n+2){animation:contactBlink 2s ease-in-out infinite;color:#00695c;font-weight:700;}
-tr.sms-pending-row td:nth-child(-n+2){animation:smsBlink 2.2s ease-in-out infinite;color:#3e2723;font-weight:700;}
-tr.visit-check-row td:nth-child(-n+2){animation:visitCheckBlink 2.4s ease-in-out infinite;color:#6d4c00;font-weight:700;}
+/* ★2026-12-01変更★ 点滅アニメ(infinite)をやめて静的な色にした。background-color/box-shadowのアニメはGPUで処理できず、毎フレーム再描画してCPUを常時30%以上使っていたため。 */
+tr.flagged-row td:nth-child(-n+2){background-color:#fce4ec;box-shadow:inset 3px 0 0 #f06292;color:#880e4f;font-weight:700;}
+tr.needs-contact-row td:nth-child(-n+2){background-color:#e0f7fa;box-shadow:inset 3px 0 0 #4dd0e1;color:#00695c;font-weight:700;}
+tr.sms-pending-row td:nth-child(-n+2){background-color:#f5cfc9;box-shadow:inset 3px 0 0 #6d4c41;color:#3e2723;font-weight:700;}
+tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 3px 0 0 #ff8f00;color:#6d4c00;font-weight:700;}
 </style>
 </head>
 <body>
@@ -128,7 +126,7 @@ tr.visit-check-row td:nth-child(-n+2){animation:visitCheckBlink 2.4s ease-in-out
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-11-29-002</span>
+<span style="font-size:10px;color:#aaa;">v2026-12-01-001</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
 <div class="filter-panel">
