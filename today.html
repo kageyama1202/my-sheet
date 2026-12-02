@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-01-001 -->
+<!-- VERSION: 2026-12-03-001 -->
+<!-- 【2026-12-03 v001】メール案件など「SFのCSVに施工日が無い案件」にも、モーダルで手動の施工日(manualSekouDate)を入れられるようにした。手動の施工日が入っていれば「施工日なし」扱いにせず、通常の案件と同じく今日の一覧に載り、施工日順に並ぶ(施工日欄は紫の太字)。メール由来(mailDerived)の案件は管理名の前に✉を付ける -->
 <!-- 【2026-12-01 v001】CPU常時30%超の原因だった注目/連絡/SMS/下見確認の点滅アニメーション(infinite)を廃止し、静的な色に変更。表示内容・動作は同じ -->
 <!-- 【2026-11-29 v002】1/1の黒行は注目/連絡/SMSがあっても行全体を黒にする(左2列の色と両立) -->
 <!-- 【2026-11-29 v001】注目/連絡必要/SMS/下見確認の行色を「行全体の点滅」から「左2列(No.・ステータス)だけ」に変更。備考列の交替表示(全列ぶち抜き巨大文字)を廃止。理由はaction.html右列で確認する。下見完了(1/1)の黒い行は従来どおり行全体 -->
@@ -126,7 +127,7 @@ tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-12-01-001</span>
+<span style="font-size:10px;color:#aaa;">v2026-12-03-001</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
 <div class="filter-panel">
@@ -184,6 +185,7 @@ var colClasses=['col-no','col-status','col-kubun','col-name','col-company','col-
 var colHeaders=[null,'手配ステータス','区分','管理名','打合担当者','携帯','下見依頼日','備考','住所','街区住所','施工日','下見日','時間','下見予定日','時間','順','下','コ'];
 function getSafeVal(c,i){if(!c)return"";if(Array.isArray(c))return c.length>i&&c[i]!=null?String(c[i]):"";if(typeof c==='object')return c[i]!=null?String(c[i]):"";return"";}
 function formatToYMD(ds){if(!ds)return"";var d=String(ds).replace(/\s+/g,"").replace(/\//g,"-").replace(/\./g,"-");var p=d.split("-");if(p.length===3)return p[0]+"-"+String(p[1]).padStart(2,'0')+"-"+String(p[2]).padStart(2,'0');return d;}
+function sekouYMD(obj){var v=formatToYMD(getSafeVal(obj&&obj.csvData,2));if(v!=="")return v;return formatToYMD((obj&&obj.manualSekouDate)||"");}
 function extractCompany(v){if(!v)return"";return v.trim().split(/[\s　]+/)[0];}
 function extractArea(addr){if(!addr)return"";var a=addr.replace(/\s+/g,"");var s=a.match(/札幌市(.+?区)/);if(s)return s[1];var c=a.match(/北海道(.+?市)/);if(c&&!c[1].includes('札幌'))return c[1];var t=a.match(/郡(.+?[町村])/);if(t)return t[1];return"その他";}
 // ★2026-09-11追加★
@@ -537,12 +539,12 @@ var deadline10Date=addDays(today,10);var deadline21Date=addDays(today,21);
 var trH=document.createElement('tr');var h0=document.createElement('th');h0.textContent='No.';h0.className='col-no';trH.appendChild(h0);
 for(var hi=0;hi<displayCols.length;hi++){var h=document.createElement('th');h.className=colClasses[hi+1]||'';if(displayCols[hi]===-1){h.textContent='下見予定日';}else if(displayCols[hi]===-4){h.textContent='時間';h.style.background='#f3e5f5';h.style.color='#6a1b9a';}else if(displayCols[hi]===-5){h.textContent='時間';h.style.background='#e8f5e9';h.style.color='#2e7d32';}else if(displayCols[hi]===-3){h.textContent='順';h.style.background='#e3f2fd';h.style.color='#1565c0';}else if(displayCols[hi]===-6){h.textContent='下';h.title='現地下見完了チェック';}else if(displayCols[hi]===-7){h.textContent='コ';h.title='こちらから連絡して決定';}else if(displayCols[hi]===-8){h.textContent='街区住所';h.title='報告書用の住所（住所照合ツールで座標から作成）';h.style.background='#e8f5e9';h.style.color='#2e7d32';}else{h.textContent=globalHeaders[displayCols[hi]]||colHeaders[hi+1]||'';}trH.appendChild(h);}
 thead.appendChild(trH);
-var valid=Object.keys(globalTasks).filter(function(key){var obj=globalTasks[key],cols=obj.csvData;if(!cols)return false;var status=getSafeVal(cols,1).replace(/\s+/g,"");var sekouDate=formatToYMD(getSafeVal(cols,2));if(sekouDate===''){if(!showNoSekou)return false;}else{if(sekouDate<today&&!showKanryo)return false;}if(status==="完了"&&!showKanryo)return false;if(status!=="完了"&&cStat.length>0&&!cStat.includes(status))return false;var kubun=getSafeVal(cols,3).replace(/\s+/g,"");if(cKub.length>0&&!cKub.includes(kubun))return false;var comp=extractCompany(getSafeVal(cols,5));if(cComp.length>0&&!cComp.includes(comp))return false;var area=extractArea(getSafeVal(cols,11));if(cArea.length>0&&!cArea.includes(area))return false;if(showContactOnly&&!obj.needsContact)return false;if(hideVisited&&obj.shitamiVisited)return false;
+var valid=Object.keys(globalTasks).filter(function(key){var obj=globalTasks[key],cols=obj.csvData;if(!cols)return false;var status=getSafeVal(cols,1).replace(/\s+/g,"");var sekouDate=sekouYMD(obj);if(sekouDate===''){if(!showNoSekou)return false;}else{if(sekouDate<today&&!showKanryo)return false;}if(status==="完了"&&!showKanryo)return false;if(status!=="完了"&&cStat.length>0&&!cStat.includes(status))return false;var kubun=getSafeVal(cols,3).replace(/\s+/g,"");if(cKub.length>0&&!cKub.includes(kubun))return false;var comp=extractCompany(getSafeVal(cols,5));if(cComp.length>0&&!cComp.includes(comp))return false;var area=extractArea(getSafeVal(cols,11));if(cArea.length>0&&!cArea.includes(area))return false;if(showContactOnly&&!obj.needsContact)return false;if(hideVisited&&obj.shitamiVisited)return false;
     if(from||to){var dm=false;if(!cS&&!cD&&!cY&&!cAI)dm=true;if(cS&&sekouDate!==''&&inRange(sekouDate,from,to))dm=true;if(cD&&inRange(formatToYMD(getSafeVal(cols,12)),from,to))dm=true;if(cY&&inRange(obj.date||"",from,to))dm=true;if(cAI&&inRange(obj.ai_shitami_date||"",from,to))dm=true;if(sekouDate===''&&showNoSekou)dm=true;if(!dm)return false;}return true;});
-valid.sort(function(a,b){function eff(obj){var c=obj.csvData;var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=formatToYMD(getSafeVal(c,2));if(skD==='')return'9999-99-99';if(cY&&yD)return yD;if(cAI&&aiD)return aiD;if(cD&&sdD)return sdD;return skD;}return eff(globalTasks[a]).localeCompare(eff(globalTasks[b]));});
+valid.sort(function(a,b){function eff(obj){var c=obj.csvData;var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD==='')return'9999-99-99';if(cY&&yD)return yD;if(cAI&&aiD)return aiD;if(cD&&sdD)return sdD;return skD;}return eff(globalTasks[a]).localeCompare(eff(globalTasks[b]));});
 var personalInRange=getPersonalEventsInRange(from||null,to||null);
 var kariInRange=getKariEventsInRange(from||today,to||null);
-var taskItems=valid.map(function(key){var obj=globalTasks[key];var c=obj.csvData;var effDate='';var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=formatToYMD(getSafeVal(c,2));if(skD===''){effDate='9999-99-99';}else if(cY&&yD){effDate=yD;}else if(cAI&&aiD){effDate=aiD;}else if(cD&&sdD){effDate=sdD;}else{effDate=skD;}return{_type:'task',key:key,effDate:effDate,sekouDate:skD};});
+var taskItems=valid.map(function(key){var obj=globalTasks[key];var c=obj.csvData;var effDate='';var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD===''){effDate='9999-99-99';}else if(cY&&yD){effDate=yD;}else if(cAI&&aiD){effDate=aiD;}else if(cD&&sdD){effDate=sdD;}else{effDate=skD;}return{_type:'task',key:key,effDate:effDate,sekouDate:skD};});
 var personalItems=personalInRange.map(function(ev){return{_type:'personal',ev:ev,effDate:ev.dateKey};});
 var kariItems=kariInRange.map(function(ev){return{_type:'kari',ev:ev,effDate:ev.dateKey};});
 var merged=taskItems.concat(personalItems).concat(kariItems);merged.sort(function(a,b){return a.effDate.localeCompare(b.effDate);});
@@ -551,7 +553,7 @@ merged.forEach(function(item,idx){
   if(item._type==='personal'){var ev=item.ev;var tr=document.createElement('tr');tr.className='personal-row';var tdNo=document.createElement('td');tdNo.className='col-no';tdNo.innerHTML='<span class="personal-badge">📅</span>';tr.appendChild(tdNo);var tdMain=document.createElement('td');tdMain.colSpan=displayCols.length;tdMain.style.padding='4px 8px';tdMain.style.color='#4a148c';tdMain.style.fontWeight='bold';tdMain.style.fontSize='12px';var timeStr=ev.allDay?'終日':(fmtTime(ev.start)+(ev.end?'〜'+fmtTime(ev.end):''));var locStr=ev.location?'　📍'+ev.location:'';tdMain.textContent=ev.dateKey+'　'+timeStr+'　'+ev.title+locStr;tr.appendChild(tdMain);tbody.appendChild(tr);}
   else if(item._type==='kari'){var ev=item.ev;var sb=kariStatusBadge(ev.status);var needsSend=(ev.status==='許可'||ev.status==='断り')&&!ev.replied;var tr=document.createElement('tr');tr.className='personal-row';tr.style.cursor='pointer';if(ev.status==='断り')tr.style.opacity='0.55';var tdNo=document.createElement('td');tdNo.className='col-no';tdNo.innerHTML='<span class="personal-badge" style="color:#e65100;">'+sb.badge+'</span>';tr.appendChild(tdNo);var tdMain=document.createElement('td');tdMain.colSpan=displayCols.length;tdMain.style.padding='4px 8px';tdMain.style.color='#e65100';tdMain.style.fontWeight='bold';tdMain.style.fontSize='12px';if(ev.status==='断り')tdMain.style.textDecoration='line-through';var memoStr=ev.memo?'　'+ev.memo:'';var areaStr=ev.area?'【'+ev.area+'】':'';var groupStr=ev.candidate_group?'（候補'+countCandidateGroupToday(ev.candidate_group)+'件中）':'';var sendStr=needsSend?' 📤未送信':'';tdMain.textContent=ev.dateKey+'　'+ev.start+'　['+sb.badge+sb.label+sendStr+']　'+ev.case_name+areaStr+groupStr+'（'+ev.tantou+'）'+memoStr;tr.appendChild(tdMain);tr.addEventListener('click',function(){openKariModalToday(ev);});tbody.appendChild(tr);}
   else{
-    taskCount++;var key=item.key;var obj=globalTasks[key],cols=obj.csvData;var sekouDateStr=formatToYMD(getSafeVal(cols,2));var isNoSekou=(sekouDateStr==='');if(isNoSekou)nosekouCount++;var statusStr2=getSafeVal(cols,1).replace(/\s+/g,"");var shitamiCount=parseShitamiCount(getSafeVal(cols,14));var tr=document.createElement("tr");
+    taskCount++;var key=item.key;var obj=globalTasks[key],cols=obj.csvData;var sekouDateStr=sekouYMD(obj);var isNoSekou=(sekouDateStr==='');if(isNoSekou)nosekouCount++;var statusStr2=getSafeVal(cols,1).replace(/\s+/g,"");var shitamiCount=parseShitamiCount(getSafeVal(cols,14));var tr=document.createElement("tr");
     // ★2026-10-10変更★ 検索対象に注目理由・連絡内容も含める。
     tr.setAttribute('data-search-full',(Array.isArray(cols)?cols.join(' '):'')+' '+(obj.flaggedNote||'')+' '+(obj.needsContactNote||'')+' '+((obj.geocode&&obj.geocode.jukyo&&obj.geocode.jukyo.text)||''));
     var isSmsPending=!!smsPendingKeys[key];
@@ -603,7 +605,7 @@ merged.forEach(function(item,idx){
         inner.textContent=schedOurs?'✅':'—';
         if(!schedOurs)inner.style.color='#bbb';
         inner.title=schedOurs?'こちらから連絡して決定':'';
-      }else{var cv=getSafeVal(cols,colIdx);var disp=cv.replace(/\n|\r/g,' '),clean=cv.replace(/\s+/g,'');if(colIdx===3&&isKubunWarn){inner.classList.add('kubun-warn');}if(colIdx===2&&isKubunWarn){inner.classList.add('kubun-warn');}
+      }else{var cv=getSafeVal(cols,colIdx);if(colIdx===2&&cv.replace(/\s+/g,'')===''&&obj.manualSekouDate){cv=String(obj.manualSekouDate);inner.style.color='#7b1fa2';inner.style.fontWeight='700';inner.title='手動で入れた施工日（メール案件など）';}var disp=cv.replace(/\n|\r/g,' '),clean=cv.replace(/\s+/g,'');if(colIdx===3&&isKubunWarn){inner.classList.add('kubun-warn');}if(colIdx===2&&isKubunWarn){inner.classList.add('kubun-warn');}
         if(colIdx===12&&clean!==''){
           if(isReportMissing){inner.classList.add('date-warn');}else if(shitamiDateStr<today2){inner.classList.add('date-past');}else{inner.classList.add('date-future');}
           inner.textContent=disp;
@@ -629,7 +631,7 @@ merged.forEach(function(item,idx){
             // 未照合（住所照合ツールをまだ実行していない案件）は特に何も表示しない
           }
         }else if(colIdx===6&&clean!==''){inner.innerHTML='<a href="tel:'+clean+'" class="link-text">'+disp+'</a>';}else{inner.textContent=disp;}
-        if(colIdx!==12&&clean!==''){td.addEventListener('mouseenter',function(cc){return function(){tooltip.textContent=cc;tooltip.style.display='block';};}(cv));td.addEventListener('mousemove',function(e){tooltip.style.left=(e.clientX+15)+'px';tooltip.style.top=(e.clientY+15)+'px';});td.addEventListener('mouseleave',function(){tooltip.style.display='none';});}}td.appendChild(inner);tr.appendChild(td);}
+        if(colIdx!==12&&clean!==''){td.addEventListener('mouseenter',function(cc){return function(){tooltip.textContent=cc;tooltip.style.display='block';};}(cv));td.addEventListener('mousemove',function(e){tooltip.style.left=(e.clientX+15)+'px';tooltip.style.top=(e.clientY+15)+'px';});td.addEventListener('mouseleave',function(){tooltip.style.display='none';});}}if(colIdx===4&&obj.mailDerived){var mailB=document.createElement('span');mailB.textContent='✉ ';mailB.title='メール由来の案件';mailB.style.color='#1565c0';inner.insertBefore(mailB,inner.firstChild);}td.appendChild(inner);tr.appendChild(td);}
     // ★2026-11-29変更★ 備考の交替表示は廃止。注目理由・連絡内容は行のツールチップで見られる(詳細はaction.html右列)。
     if(obj.flagged||obj.needsContact){var tipParts=[];if(obj.flagged)tipParts.push('⚑ '+(obj.flaggedNote||'注目'));if(obj.needsContact)tipParts.push('📞 '+(obj.needsContactNote||'連絡必要'));tr.title=tipParts.join('\n');}
     tr.addEventListener('click',function(k){return function(e){if(e.target.tagName==='A')return;openCaseModal(k,globalTasks[k],globalHeaders,globalTasks,fullData,database,renderTable);};}(key));
