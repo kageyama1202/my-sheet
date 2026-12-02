@@ -1,7 +1,8 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-11-28-001
+// VERSION: 2026-12-03-001
+// 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-11-28-001";
+var MODAL_JS_VERSION = "2026-12-03-001";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -90,7 +91,8 @@ function modalAppDataKey() {
 function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseDB, onSaveCallback) {
   window.__boxDb = firebaseDB; // ★2026-11-27追加★ 依頼受信(ページ全体)でも同じDB(ユーザー別の窓口)を使うため控えておく
   var cols = obj.csvData; if (!cols) return;
-  var sekouStr = getSafeValModal(cols,2).replace(/\s+/g,"")||"未定";
+  var csvSekouEmpty = (getSafeValModal(cols,2).replace(/\s+/g,"") === "");
+  var sekouStr = getSafeValModal(cols,2).replace(/\s+/g,"")||obj.manualSekouDate||"未定";
   var shitamiStr = formatToYMDModal(getSafeValModal(cols,12))||"未定";
   var yoteiStr = obj.date||"未定";
   var ankenText = getSafeValModal(cols,4).trim()||"名称未設定";
@@ -194,6 +196,11 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   // ★2026-11-12変更★ 左=入力欄、右=その日の下見予定一覧(modal-day-list)の2カラム。狭い画面では右が下に折り返す。
   html += '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;"><div style="flex:1 1 340px;min-width:0;">';
   html += '<div class="modal-input-row"><label>📅 予定日:</label><input type="date" id="modal-date" value="'+(obj.date||'')+'" /></div>';
+  // ★2026-12-03追加★ CSVに施工日が無い案件(メール案件など)だけ、手動の施工日を入れられる。todayは施工日で並ぶので、入れるとtodayに載る。
+  if (csvSekouEmpty) {
+    html += '<div class="modal-input-row"><label>🔨 施工日(手動):</label><input type="date" id="modal-sekou-manual" value="'+(obj.manualSekouDate||'')+'" /> <button type="button" id="modal-sekou-same" style="margin-left:6px;font-size:11px;padding:2px 8px;cursor:pointer;">予定日と同じ</button> <button type="button" id="modal-sekou-clear" style="font-size:11px;color:#888;background:none;border:1px solid #ccc;border-radius:3px;padding:2px 8px;cursor:pointer;">✕</button></div>';
+    html += '<div style="font-size:11px;color:#7b1fa2;margin:-2px 0 6px 2px;">※SFのCSVに施工日が無い案件用。入れるとtodayに施工日順で載ります</div>';
+  }
   html += '<div class="modal-input-row"><label>⏰ 時間:</label><select id="modal-time">'+timeOpts+'</select></div>';
   html += '<div class="modal-input-row"><label>📝 時間メモ:</label><input type="text" id="modal-timenote" maxlength="60" placeholder="例：11時の○○邸終了後すぐ" value="'+escHtmlModal(obj.timeNote||'')+'" style="flex:1;min-width:0;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:14px;" /></div>';
   html += '<div id="modal-time-warn" style="display:none;background:#fff3cd;color:#7a5b00;font-size:11px;padding:5px 8px;border-radius:4px;margin:2px 0 6px;white-space:pre-line;"></div>';
@@ -658,6 +665,29 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     document.querySelector('.modal-date-row').innerHTML='🔨 '+sekouStr+' | 📋 '+shitamiStr+' | 📅 '+(newDate||"未定");
     checkTimeConflict();
   });
+  // ★2026-12-03追加★ 施工日(手動)：変更で即時保存。ヘッダーの🔨表示も更新する。
+  (function(){
+    var skEl = document.getElementById('modal-sekou-manual');
+    if (!skEl) return;
+    function applySekou(v){
+      v = v || '';
+      skEl.value = v;
+      saveField({ manualSekouDate: v });
+      sekouStr = v || '未定';
+      var hdr = document.querySelector('.modal-date-row');
+      var dEl = document.getElementById('modal-date');
+      if (hdr) hdr.innerHTML = '🔨 '+sekouStr+' | 📋 '+shitamiStr+' | 📅 '+((dEl && dEl.value) || '未定');
+    }
+    skEl.addEventListener('change', function(){ applySekou(this.value); });
+    var sameBtn = document.getElementById('modal-sekou-same');
+    if (sameBtn) sameBtn.addEventListener('click', function(){
+      var dEl = document.getElementById('modal-date');
+      if (!dEl || !dEl.value) { alert('先に予定日を入れてください'); return; }
+      applySekou(dEl.value);
+    });
+    var clrBtn = document.getElementById('modal-sekou-clear');
+    if (clrBtn) clrBtn.addEventListener('click', function(){ applySekou(''); });
+  })();
   document.getElementById('modal-time').addEventListener('change', function(){
     var newTime = this.value;
     var d = document.getElementById('modal-date').value;
