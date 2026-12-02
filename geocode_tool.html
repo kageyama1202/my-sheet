@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-28-002 -->
+<!-- VERSION: 2026-12-03-001 -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -152,7 +152,7 @@
       <h1>住所照合ツール</h1>
       <p class="lede">法務省地番データ(chiban.json)を最優先で照合し、ヒットしなければGeocoding API→国土地理院APIの順にフォールバックします。表記ゆれ（漢数字・全角/半角・ハイフン種別）は複数パターンで正規化して吸収します。CSVを使わず、Firebase側でまだ一度も座標が確定していない案件だけを直接取得して照合することもできます。</p>
     </div>
-    <div class="coords">43.0621°N, 141.3544°E<br>SAPPORO-SHI, HOKKAIDO<br><span id="verLabel" style="color:var(--survey-blue);font-weight:600;">VERSION 2026-11-28-002</span></div>
+    <div class="coords">43.0621°N, 141.3544°E<br>SAPPORO-SHI, HOKKAIDO<br><span id="verLabel" style="color:var(--survey-blue);font-weight:600;">VERSION 2026-12-03-001</span></div>
   </header>
 
   <div id="configWarn"></div>
@@ -177,7 +177,7 @@
 
   <section data-step="STEP 0.5">
     <h2>既に座標がある案件に「報告書用の住所（街区まで）」を追加する</h2>
-    <p class="meta-note" style="margin-top:0;">すでに座標が確定している案件のうち、報告書用の住所（<code>geocode/jukyo</code>）がまだ無いものに、座標から「○条○丁目○番」を逆引きして書き込みます。座標そのものは変更しません。app_tasks全件を読むため通信量が増えます。</p>
+    <p class="meta-note" style="margin-top:0;">すでに座標が確定している案件のうち、報告書用の住所（<code>geocode/jukyo</code>）が無いもの・丁目止まりのもの・不明のものに、座標から「○条○丁目○番」を住居表示データ（街区番号つき）で引き直して書き込みます。座標そのものは変更しません。手で直した住所と、街区まで出ている住所は触りません。app_tasks全件を読むため通信量が増えます。</p>
     <div class="row" style="margin-top:12px;">
       <button class="btn accent" id="jkBackfillBtn" disabled>報告書用住所を一括追加</button>
       <label style="font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;margin-top:8px;">
@@ -341,7 +341,8 @@ function toHalfWidth(str) {
   });
 }
 function unifyHyphens(str) {
-  return str.replace(/[－ー−‐–—]/g, "-");
+  // 「ー」(長音)は町名に使われるので、数字と数字の間にあるときだけハイフン扱いにする
+  return str.replace(/[－−‐–—]/g, "-").replace(/(\d)ー(?=\d)/g, "$1-");
 }
 function unifySpaces(str) {
   return str.replace(/[\u3000\s]+/g, " ").trim();
@@ -854,7 +855,144 @@ function parseJukyoFromFormatted(formatted) {
   return null;
 }
 
-async function reverseJukyo(lat, lng, attempt) {
+/* ---------------------------------------------------------------------
+   住居表示データ(街区番号つき座標)による街区の特定【主方式】
+   データ元: Geolonia住所データ v2（デジタル庁アドレス・ベース・レジストリ由来）
+   区ごとの町字一覧(JSON) → 近い町丁目を選ぶ → その町丁目の「街区番号,住居番号,座標」を取得
+   → 一番近い点の街区番号を採用する。Googleの逆引きは丁目止まりになりやすいため補助に回す。
+   --------------------------------------------------------------------- */
+var GAIKU_API = "https://japanese-addresses-v2.geoloniamaps.com/api/ja/";
+var SAPPORO_WARDS = ["中央区","北区","東区","白石区","豊平区","南区","西区","厚別区","手稲区","清田区"];
+var GAIKU_MAX_DIST_M = 250;   // これより遠い点しか無い場合は街区を断定しない
+var GAIKU_CANDIDATE_TOWNS = 10; // 重心が近い町丁目を何件まで調べるか
+var gaikuWardCache = {};   // 区名 -> Promise(町字配列)
+var gaikuChunkCache = {};  // "区|start|length" -> Promise(点配列)
+
+function gaikuUrl(ward, suffix) {
+  return GAIKU_API + encodeURIComponent("北海道") + "/" + encodeURIComponent("札幌市" + ward) + suffix;
+}
+
+function gaikuIdbOpen() {
+  return new Promise(function(resolve, reject) {
+    var req = indexedDB.open("geocode_gaiku_cache", 1);
+    req.onupgradeneeded = function() { req.result.createObjectStore("kv"); };
+    req.onsuccess = function() { resolve(req.result); };
+    req.onerror = function() { reject(req.error); };
+  });
+}
+function gaikuIdbGet(key) {
+  return gaikuIdbOpen().then(function(db) {
+    return new Promise(function(resolve) {
+      var r = db.transaction("kv", "readonly").objectStore("kv").get(key);
+      r.onsuccess = function() { resolve(r.result || null); };
+      r.onerror = function() { resolve(null); };
+    });
+  }).catch(function() { return null; });
+}
+function gaikuIdbPut(key, val) {
+  return gaikuIdbOpen().then(function(db) {
+    db.transaction("kv", "readwrite").objectStore("kv").put(val, key);
+  }).catch(function() {});
+}
+
+// 区ごとの町字一覧（住居表示がある町丁目だけ残す）。7日間はIndexedDBに保存して再利用。
+function loadGaikuWard(ward) {
+  if (gaikuWardCache[ward]) return gaikuWardCache[ward];
+  gaikuWardCache[ward] = (async function() {
+    var cached = await gaikuIdbGet("ward:" + ward);
+    if (cached && cached.savedAt && (Date.now() - cached.savedAt) < 7 * 86400000) return cached.towns;
+    var resp = await fetch(gaikuUrl(ward, ".json"));
+    if (!resp.ok) throw new Error("HTTP " + resp.status + " (" + ward + ")");
+    var json = await resp.json();
+    var towns = (json.data || []).filter(function(t) {
+      return t.rsdt && t.point && t.csv_ranges && t.csv_ranges["住居表示"];
+    }).map(function(t) {
+      return {
+        ward: ward,
+        oaza: t.oaza_cho || "",
+        chomeN: t.chome_n || 0,
+        koaza: t.koaza || "",
+        lng: t.point[0], lat: t.point[1],
+        start: t.csv_ranges["住居表示"].start, length: t.csv_ranges["住居表示"].length
+      };
+    });
+    gaikuIdbPut("ward:" + ward, { savedAt: Date.now(), towns: towns });
+    return towns;
+  })();
+  gaikuWardCache[ward].catch(function() { delete gaikuWardCache[ward]; }); // 失敗したら次回やり直せるように
+  return gaikuWardCache[ward];
+}
+
+// 1町丁目ぶんの「街区番号,住居番号,住居番号2,経度,緯度」を取得（Rangeで該当部分だけ）
+function loadGaikuPoints(town) {
+  var key = town.ward + "|" + town.start + "|" + town.length;
+  if (gaikuChunkCache[key]) return gaikuChunkCache[key];
+  gaikuChunkCache[key] = (async function() {
+    var cached = await gaikuIdbGet("pts:" + key);
+    if (cached && cached.savedAt && (Date.now() - cached.savedAt) < 7 * 86400000) return cached.pts;
+    var url = gaikuUrl(town.ward, "-" + encodeURIComponent("住居表示") + ".txt");
+    var end = town.start + town.length - 1;
+    var resp = await fetch(url, { headers: { "Range": "bytes=" + town.start + "-" + end } });
+    var bytes;
+    if (resp.status === 206) {
+      bytes = new Uint8Array(await resp.arrayBuffer());
+    } else if (resp.ok) {
+      // Rangeが無視された場合は全体から切り出す
+      bytes = new Uint8Array(await resp.arrayBuffer()).slice(town.start, town.start + town.length);
+    } else {
+      throw new Error("HTTP " + resp.status);
+    }
+    var text = new TextDecoder("utf-8").decode(bytes);
+    var pts = [];
+    text.split("\n").forEach(function(line) {
+      var c = line.replace(/\r/g, "").split(",");
+      if (c.length < 5) return;
+      var blk = c[0].trim(), rsdt = c[1].trim();
+      var lng = parseFloat(c[3]), lat = parseFloat(c[4]);
+      if (!blk || isNaN(lng) || isNaN(lat)) return;
+      pts.push([blk, rsdt, lat, lng]);
+    });
+    gaikuIdbPut("pts:" + key, { savedAt: Date.now(), pts: pts });
+    return pts;
+  })();
+  gaikuChunkCache[key].catch(function() { delete gaikuChunkCache[key]; });
+  return gaikuChunkCache[key];
+}
+
+function gaikuTownName(t) {
+  var oaza = normalizeKanjiChomeJo(t.oaza);           // 「北二十四条西」→「北24条西」
+  return "札幌市" + t.ward + oaza + (t.chomeN ? t.chomeN + "丁目" : "") + (t.koaza || "");
+}
+
+// 座標 → {level:"block", text:"札幌市白石区栄通18丁目4番", full:"…4-17", source:"gaiku"} / 見つからなければ null
+async function lookupGaiku(lat, lng) {
+  var wardLists = await Promise.all(SAPPORO_WARDS.map(function(w) { return loadGaikuWard(w); }));
+  var towns = [].concat.apply([], wardLists);
+  if (!towns.length) return null;
+  towns.forEach(function(t) { t._d = haversineMeters(lat, lng, t.lat, t.lng); });
+  towns.sort(function(a, b) { return a._d - b._d; });
+  var cands = towns.slice(0, GAIKU_CANDIDATE_TOWNS);
+  var ptsList = await Promise.all(cands.map(function(t) { return loadGaikuPoints(t); }));
+  var best = null;
+  cands.forEach(function(t, i) {
+    ptsList[i].forEach(function(p) {
+      var d = haversineMeters(lat, lng, p[2], p[3]);
+      if (!best || d < best.d) best = { d: d, town: t, blk: p[0], rsdt: p[1] };
+    });
+  });
+  if (!best || best.d > GAIKU_MAX_DIST_M) return null;
+  var base = gaikuTownName(best.town);
+  return {
+    level: "block",
+    text: base + best.blk + "番",
+    full: base + best.blk + (best.rsdt ? "-" + best.rsdt : ""),
+    source: "gaiku",
+    distM: Math.round(best.d)
+  };
+}
+
+/* Google逆引き（補助。住居表示データで見つからなかった時だけ使う） */
+async function reverseJukyoGoogle(lat, lng, attempt) {
   attempt = attempt || 0;
   try {
     var url = "https://maps.googleapis.com/maps/api/geocode/json"
@@ -864,7 +1002,7 @@ async function reverseJukyo(lat, lng, attempt) {
     var data = await resp.json();
     if (data.status === "OVER_QUERY_LIMIT" && attempt < 4) {
       await sleep(500 * Math.pow(2, attempt));
-      return reverseJukyo(lat, lng, attempt + 1);
+      return reverseJukyoGoogle(lat, lng, attempt + 1);
     }
     if (data.status !== "OK" || !data.results || !data.results.length) {
       return { level: "none", text: "", full: "" };
@@ -873,14 +1011,33 @@ async function reverseJukyo(lat, lng, attempt) {
     for (var i = 0; i < data.results.length; i++) {
       var p = parseJukyoFromFormatted(data.results[i].formatted_address);
       if (!p) continue;
+      p.source = "google";
       if (p.level === "block") return p;
       if (!bestChome) bestChome = p;
     }
     return bestChome || { level: "none", text: "", full: "" };
   } catch (e) {
-    console.warn("住居表示の逆引きに失敗:", e);
+    console.warn("住居表示の逆引き(Google)に失敗:", e);
     return null;
   }
+}
+
+// 報告書用住所を作る。常に結果オブジェクトを返す（失敗しても「逆引き中…」のまま止まらない）
+async function reverseJukyo(lat, lng) {
+  var gk = null, gkErr = null;
+  try {
+    gk = await lookupGaiku(lat, lng);
+  } catch (e) {
+    gkErr = e;
+    console.warn("住居表示データの取得に失敗:", e);
+  }
+  if (gk) return gk;
+  var g = await reverseJukyoGoogle(lat, lng);
+  if (g && g.level !== "none") {
+    if (gkErr) g.note = "住居表示データ取得失敗のためGoogle逆引き";
+    return g;
+  }
+  return { level: "none", text: "", full: "", failed: !g, note: !g ? "通信失敗（再試行してください）" : (gkErr ? "住居表示データ取得失敗" : "近くに住居表示の街区なし（地番地域など）") };
 }
 
 function jukyoEligible(row) {
@@ -900,7 +1057,7 @@ async function refreshJukyo(idx) {
     return;
   }
   var r = await reverseJukyo(row.best.lat, row.best.lng);
-  if (r) { r.edited = false; row.jukyo = r; }
+  r.edited = false; row.jukyo = r;
   updateRowInTable(row, idx);
 }
 
@@ -1187,7 +1344,7 @@ async function runGeocodeLoop(rows, completedSkippedCount, cacheCheckOverride) {
       row.googleBest = null; row.gsi = null;
       row.triesUsed = 0; row.candidatesTotal = 0;
       row.status = cached.confidence;
-      row.jukyo = cached.jukyo ? Object.assign({ edited: false }, cached.jukyo) : null;
+      row.jukyo = (cached.jukyo && (cached.jukyo.level === "block" || cached.jukyo.edited)) ? Object.assign({ edited: false }, cached.jukyo) : null;
       skippedCount++;
     } else if (addrHist) {
       // 同じIDでの調査済みではないが、同じ住所を別の案件(別ID)で過去に調査済み。
@@ -1195,7 +1352,7 @@ async function runGeocodeLoop(rows, completedSkippedCount, cacheCheckOverride) {
       row.googleBest = null; row.gsi = null;
       row.triesUsed = 0; row.candidatesTotal = 0;
       row.status = addrHist.confidence;
-      row.jukyo = addrHist.jukyo ? Object.assign({ edited: false }, addrHist.jukyo) : null;
+      row.jukyo = (addrHist.jukyo && addrHist.jukyo.level === "block") ? Object.assign({ edited: false }, addrHist.jukyo) : null;
       addrHistSkippedCount++;
     } else if (dup) {
       // 住所の使い回し：オブジェクトは複製してから代入する（手動修正/GSI採用が別行と共有されないように）
@@ -1223,8 +1380,8 @@ async function runGeocodeLoop(rows, completedSkippedCount, cacheCheckOverride) {
     if (!row.jukyo) {
       if (jukyoEligible(row)) {
         var jr = await reverseJukyo(row.best.lat, row.best.lng);
-        await sleep(120);
-        if (jr) { jr.edited = false; row.jukyo = jr; }
+        await sleep(60);
+        jr.edited = false; row.jukyo = jr;
       } else {
         row.jukyo = { level: "none", text: "", full: "", edited: false };
       }
@@ -1339,7 +1496,8 @@ function jukyoCellHtml(row, idx) {
   return '<input type="text" class="jk-input jkInput" data-idx="' + idx + '" value="' + escapeHtml(j.text) + '">'
     + ' <button class="btn sm secondary jkCopyBtn" data-idx="' + idx + '">コピー</button>'
     + '<div><span class="jk-level ' + j.level + '">' + lv + '</span></div>'
-    + (j.full ? '<div class="jk-full">参考（号は誤差あり）: ' + escapeHtml(j.full) + '</div>' : '');
+    + (j.full ? '<div class="jk-full">参考（号は誤差あり）: ' + escapeHtml(j.full) + (j.source === "gaiku" ? '（住居表示データ・最寄り点まで約' + (j.distM != null ? j.distM : "?") + 'm）' : j.source === "google" ? '（Google逆引き）' : '') + '</div>' : '')
+    + (j.note ? '<div class="jk-full">' + escapeHtml(j.note) + '</div>' : '');
 }
 
 function updateRowInTable(row, idx) {
@@ -1504,6 +1662,7 @@ document.getElementById("writeBtn").addEventListener("click", async function() {
             level: row.jukyo.level || "none",
             full: row.jukyo.full || "",
             edited: !!row.jukyo.edited,
+            source: row.jukyo.source || "",
             updatedAt: new Date().toISOString()
           };
         }
@@ -1555,7 +1714,7 @@ async function runJukyoBackfill() {
     if (!g || g.lat == null || g.lng == null) return;
     if (g.confidence === "fail") return;
     if (g.precision === "CITY_FALLBACK") return;
-    if (g.jukyo && g.jukyo.level) return;
+    if (g.jukyo && (g.jukyo.level === "block" || g.jukyo.edited)) return; // 街区まで出ている／手修正済みは触らない。丁目止まり・不明は再取得
     var csv = t.csvData;
     if (!includeDone && csv && String(csv[1] || "").trim() === "完了") return;
     targets.push({ id: id, lat: g.lat, lng: g.lng });
@@ -1574,11 +1733,11 @@ async function runJukyoBackfill() {
   for (var i = 0; i < targets.length; i++) {
     var t = targets[i];
     var r = await reverseJukyo(t.lat, t.lng);
-    await sleep(120);
-    if (!r) continue;
+    await sleep(60);
+    if (r.failed) continue; // 通信失敗は保存しない（次回やり直せるように）
     try {
       await scopedDb.ref("app_tasks/" + t.id + "/geocode/jukyo").set({
-        text: r.text, level: r.level, full: r.full || "", edited: false, updatedAt: new Date().toISOString()
+        text: r.text, level: r.level, full: r.full || "", edited: false, source: r.source || "", updatedAt: new Date().toISOString()
       });
       done++;
       if (r.level === "block") blockCnt++; else weakCnt++;
