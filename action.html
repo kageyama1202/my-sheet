@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-03-002 -->
+<!-- VERSION: 2026-12-03-003 -->
+<!-- 【2026-12-03 v003】メモ欄を右列の一番上に移動。各欄の見出しに▼/▶を付け、開閉の状態を再描画しても保つように変更。「報告書未提出」は最初は閉じた状態(プルダウン)で、見出しをタップして開く -->
 <!-- 【2026-12-03 v002】右列に「📧 メール」欄(日程の定型文でない仕事メールの件名・差出人・冒頭。注意の言葉は赤字。「確認」で消す／「残す」で📌保持。Gmailで開くリンク付き)と「📝 メモ」欄(自由入力・全端末共通)を追加。画面下のバージョン表示を更新 -->
 <!-- 【2026-12-03】読み込み中で固まる対策：各取得に15秒の時間制限を付け、案件以外が失敗しても画面は表示する -->
 <!-- 【2026-11-28 v001】メール新着のお知らせ帯(確認した、で消える)と「✉メール NEW」表示、中止・変更メールの警告表示を追加 -->
@@ -17,6 +18,7 @@
 <script src="user-scope.js"></script>
 <link rel="stylesheet" href="shared-modal.css">
 <style>
+.section-head .arrow{font-size:11px;color:#6b7280;margin-left:2px;}
 .mbtn{border:1px solid #374151;background:#1f2937;color:#e0e6f0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:bold;cursor:pointer;}
 .mbtn.ok{background:#1b3a2e;border-color:#52b788;color:#d8f3dc;}
 .mbtn.pin{background:#3b2a12;border-color:#b7791f;color:#fcd34d;}
@@ -127,7 +129,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 
 <div class="header">
   <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-03-002</span></h2>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-03-003</span></h2>
   <a class="hdr-link" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
@@ -515,7 +517,7 @@ function mailInboxSectionHtml(){
   var total=g.open.length+g.keep.length;
   var cls=g.open.length>0?' has':(total>0?' clear':'');
   var label=g.open.length>0?('未確認'+g.open.length+(g.keep.length?' / 残す'+g.keep.length:'')+'件'):(g.keep.length?('📌残す'+g.keep.length+'件'):'0件');
-  var h='<div class="section"><div class="section-head" onclick="toggleSection(\'mailinbox\')"><span class="icon">📧</span><span class="title">メール（仕事・要確認）</span><span class="count'+cls+'">'+label+'</span></div><div class="section-body" id="body-mailinbox">';
+  var h='<div class="section"><div class="section-head" onclick="toggleSection(\'mailinbox\')"><span class="icon">📧</span><span class="title">メール（仕事・要確認）</span><span class="count'+cls+'">'+label+'</span><span class="arrow" id="arrow-mailinbox">'+(secState.mailinbox===false?'▶':'▼')+'</span></div><div class="section-body'+(secState.mailinbox===false?' collapsed':'')+'" id="body-mailinbox">';
   if(mailInboxErr)h+='<div class="empty-msg">⚠ メール欄を読み込めませんでした（なし、ではなく取得失敗です）</div>';
   else if(total===0)h+='<div class="empty-msg">確認待ちのメールはありません</div>';
   else{g.open.concat(g.keep).forEach(function(it){h+=mailCardHtml(it);});}
@@ -534,8 +536,8 @@ function setMailStatus(ev,key,status){
 }
 // ---- 自由メモ（全端末共通） ----
 function memoSectionHtml(){
-  return '<div class="section"><div class="section-head" onclick="toggleSection(\'memo\')"><span class="icon">📝</span><span class="title">メモ</span><span class="count" id="memo-state">'+(memoSavedAt?('保存 '+mailTimeLabel(memoSavedAt)):'未保存')+'</span></div>'
-    +'<div class="section-body" id="body-memo"><textarea class="memo-area" id="memo-text" placeholder="自由に書けます（このページを開く全端末で共通）" oninput="memoText=this.value;document.getElementById(\'memo-state\').textContent=\'未保存\';" onblur="saveMemo()">'+escHtml(memoText)+'</textarea>'
+  return '<div class="section"><div class="section-head" onclick="toggleSection(\'memo\')"><span class="icon">📝</span><span class="title">メモ</span><span class="count" id="memo-state">'+(memoSavedAt?('保存 '+mailTimeLabel(memoSavedAt)):'未保存')+'</span><span class="arrow" id="arrow-memo">'+(secState.memo===false?'▶':'▼')+'</span></div>'
+    +'<div class="section-body'+(secState.memo===false?' collapsed':'')+'" id="body-memo"><textarea class="memo-area" id="memo-text" placeholder="自由に書けます（このページを開く全端末で共通）" oninput="memoText=this.value;document.getElementById(\'memo-state\').textContent=\'未保存\';" onblur="saveMemo()">'+escHtml(memoText)+'</textarea>'
     +'<div style="text-align:right;margin-top:6px;"><button class="mbtn ok" onclick="saveMemo()">保存</button></div></div></div>';
 }
 function saveMemo(){
@@ -568,7 +570,8 @@ function cardWrap(sec,item,cls,onclickStr,inner){
     +'</div>';
 }
 
-function sectionHtml(id,icon,title,items,renderCardFn,emptyMsg){
+var secState={}; // {セクションID:true(開)/false(閉)}。未設定は既定の開閉
+function sectionHtml(id,icon,title,items,renderCardFn,emptyMsg,closedDefault){
   var total=items.length;
   var remain=items.filter(function(x){return !x._done;}).length;
   var cls='';
@@ -578,11 +581,13 @@ function sectionHtml(id,icon,title,items,renderCardFn,emptyMsg){
     else{cls=' clear';label='✅ 全完了 '+total+'件';}
   }
   var html='<div class="section">';
+  var isOpen=secState.hasOwnProperty(id)?secState[id]:!closedDefault;
   html+='<div class="section-head" onclick="toggleSection(\''+id+'\')">';
   html+='<span class="icon">'+icon+'</span><span class="title">'+title+'</span>';
   html+='<span class="count'+cls+'">'+label+'</span>';
+  html+='<span class="arrow" id="arrow-'+id+'">'+(isOpen?'▼':'▶')+'</span>';
   html+='</div>';
-  html+='<div class="section-body" id="body-'+id+'">';
+  html+='<div class="section-body'+(isOpen?'':' collapsed')+'" id="body-'+id+'">';
   if(total===0){
     html+='<div class="empty-msg">'+(emptyMsg||'対象なし')+'</div>';
   }else{
@@ -594,7 +599,12 @@ function sectionHtml(id,icon,title,items,renderCardFn,emptyMsg){
 
 function toggleSection(id){
   var el=document.getElementById('body-'+id);
-  if(el)el.classList.toggle('collapsed');
+  if(!el)return;
+  el.classList.toggle('collapsed');
+  var open=!el.classList.contains('collapsed');
+  secState[id]=open;
+  var ar=document.getElementById('arrow-'+id);
+  if(ar)ar.textContent=open?'▼':'▶';
 }
 
 function switchTab(i){
@@ -718,6 +728,8 @@ function render(){
     var reportMissing=prepItems('report',buildReportMissing());
     tally(needsContact);tally(flagged);tally(kariPending);tally(smsUnsent);tally(reportMissing);
 
+    html+=memoSectionHtml();
+
     html+=sectionHtml('contact','📞','連絡必要',needsContact,function(item){
       return cardWrap('contact',item,'contact','openTask(\''+escHtml(item.key)+'\')',
         '<div class="card-top-row">'+mailTag(item)+'<span class="card-title">'+escHtml(item.title)+'</span></div>'
@@ -747,14 +759,12 @@ function render(){
         '<div class="card-top-row">'+mailTag(item)+'<span class="card-title">'+escHtml(item.title)+'</span></div>'
         +'<div class="card-sub">'+sekouHtml(item)+'<span class="tag">'+escHtml(item.reason)+'</span>下見日:'+escHtml(item.shitamiDate.replace(/^\d{4}-/,''))
         +(item.addr?'　<span class="addr">📍'+escHtml(shortAddr(item.addr))+'</span>':'')+'</div>');
-    },'未提出の報告書はありません');
-
-    html+=memoSectionHtml();
+    },'未提出の報告書はありません',true);
 
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-03-002</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-03-003</div>';
 }
 
 function kariCardFn(item){return kariCardSec('kari',item);}
