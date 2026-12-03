@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-03-001 -->
+<!-- VERSION: 2026-12-03-002 -->
+<!-- 【2026-12-03 v002】右列に「📧 メール」欄(日程の定型文でない仕事メールの件名・差出人・冒頭。注意の言葉は赤字。「確認」で消す／「残す」で📌保持。Gmailで開くリンク付き)と「📝 メモ」欄(自由入力・全端末共通)を追加。画面下のバージョン表示を更新 -->
 <!-- 【2026-12-03】読み込み中で固まる対策：各取得に15秒の時間制限を付け、案件以外が失敗しても画面は表示する -->
 <!-- 【2026-11-28 v001】メール新着のお知らせ帯(確認した、で消える)と「✉メール NEW」表示、中止・変更メールの警告表示を追加 -->
 <!-- 【2026-11-27 v005】メール取り込み(mail_ingest/status)の最終実行を確認し、30分以上止まっている／エラー／未稼働のときは画面上部に赤い警告を表示 -->
@@ -16,6 +17,17 @@
 <script src="user-scope.js"></script>
 <link rel="stylesheet" href="shared-modal.css">
 <style>
+.mbtn{border:1px solid #374151;background:#1f2937;color:#e0e6f0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:bold;cursor:pointer;}
+.mbtn.ok{background:#1b3a2e;border-color:#52b788;color:#d8f3dc;}
+.mbtn.pin{background:#3b2a12;border-color:#b7791f;color:#fcd34d;}
+.action-card.mail{border-left-color:#5b8bd6;cursor:default;flex-direction:column;gap:6px;}
+.action-card.mail.caution{border-left-color:#ef4444;background:#2a1a1f;}
+.action-card.mail.keep{border-left-color:#f0a500;}
+.mail-caution{display:inline-block;padding:1px 6px;border-radius:3px;background:#7f1d1d;color:#fecaca;font-size:10px;font-weight:bold;margin-right:4px;}
+.mail-snip{display:block;margin-top:3px;color:#cbd5e1;word-break:break-all;}
+.mail-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.mail-btns a{color:#93c5fd;font-size:12px;font-weight:bold;text-decoration:none;margin-left:auto;}
+.memo-area{width:100%;min-height:110px;background:#0f1117;color:#e0e6f0;border:1px solid #374151;border-radius:8px;padding:8px;font-size:13px;line-height:1.5;font-family:inherit;resize:vertical;}
 .mail-tag{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700;background:#1e3a5f;color:#93c5fd;border:1px solid #2f5d9a;vertical-align:middle;}
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f1117;color:#e0e6f0;min-height:100vh;padding-bottom:40px;}
@@ -115,7 +127,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 
 <div class="header">
   <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-03-001</span></h2>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-03-002</span></h2>
   <a class="hdr-link" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
@@ -202,6 +214,8 @@ function mailNoticeHtml(){
   h+='<div style="text-align:right;margin-top:6px;"><button onclick="ackMail()" style="padding:4px 14px;border-radius:8px;border:1px solid #5b8bd6;background:#1d4f91;color:#fff;font-weight:bold;">確認した</button></div></div>';
   return h;
 }
+var mailInbox={},mailInboxErr=false,lastMailDone=null;
+var memoText='',memoSavedAt=0;
 var personalCalStatus='ok'; // ok / cache(取得失敗→端末キャッシュ) / none(取得失敗・キャッシュなし)
 function personalCalKey(){return 'personalCalendar_'+getUserKey();}
 var doneAll={}; // {日付:{セクション__キー:true}}
@@ -270,6 +284,8 @@ function loadAll(){
   var p8=db.ref('mail_ingest/seenAt').once('value').then(function(snap){var v=snap.val();if(typeof v==='number'&&v>mailSeenAt)mailSeenAt=v;}).catch(function(){});
   var p9=db.ref('mail_ingest/alerts').once('value').then(function(snap){mailAlerts=snap.val()||{};}).catch(function(){mailAlerts={};});
   var p7=db.ref('mail_ingest/status').once('value').then(function(snap){mailStatus=snap.val();mailStatusErr=false;}).catch(function(){mailStatus=null;mailStatusErr=true;});
+  var p10=db.ref('mail_ingest/inbox').once('value').then(function(snap){mailInbox=snap.val()||{};mailInboxErr=false;}).catch(function(){mailInbox={};mailInboxErr=true;});
+  var p11=db.ref('action_memo').once('value').then(function(snap){var v=snap.val()||{};memoText=v.text||'';memoSavedAt=v.updatedAt||0;}).catch(function(){});
   // どれか1つの取得が返ってこなくても「読み込み中」で固まらないよう、各取得に時間制限(15秒)を付ける
   function guard(p,name,core){
     return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(name+'の取得がタイムアウトしました'));},15000);})]).catch(function(e){
@@ -277,7 +293,7 @@ function loadAll(){
       if(core)throw e;
     });
   }
-  Promise.all([guard(p1,'案件(app_tasks)',true),guard(p2,'ヘッダー',false),guard(p3,'SMS',false),guard(p4,'仮予約',false),guard(p5,'完了チェック',false),guard(p6,'マイカレンダー',false),guard(p7,'メール状態',false),guard(p8,'メール既読',false),guard(p9,'メール通知',false)]).then(function(){
+  Promise.all([guard(p1,'案件(app_tasks)',true),guard(p2,'ヘッダー',false),guard(p3,'SMS',false),guard(p4,'仮予約',false),guard(p5,'完了チェック',false),guard(p6,'マイカレンダー',false),guard(p7,'メール状態',false),guard(p8,'メール既読',false),guard(p9,'メール通知',false),guard(p10,'メール欄',false),guard(p11,'メモ',false)]).then(function(){
     fullData={app_tasks:globalTasks,app_meta:{headers:globalHeaders}};
     render();
   }).catch(function(e){
@@ -466,6 +482,69 @@ function buildKariByDate(dateStr){
   return items;
 }
 
+// ---- メール欄（日程の定型文でない仕事メール。案件・イベントにはしない） ----
+function buildMailInbox(){
+  var open=[],keep=[];
+  Object.keys(mailInbox||{}).forEach(function(k){
+    var it=mailInbox[k];if(!it||it.status==='done')return;
+    it._key=k;(it.status==='keep'?keep:open).push(it);
+  });
+  function srt(a,b){if(!!a.caution!==!!b.caution)return a.caution?-1:1;return (b.recvMs||0)-(a.recvMs||0);}
+  open.sort(srt);keep.sort(srt);
+  return {open:open,keep:keep};
+}
+function mailTimeLabel(ms){
+  if(!ms)return'';
+  var d=new Date(ms+9*3600000);
+  return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2);
+}
+function mailCardHtml(it){
+  var k=escHtml(it._key);
+  var link='https://mail.google.com/mail/?authuser=kageyama1202%40gmail.com#all/'+encodeURIComponent(it.threadId||it.lastMsgId||'');
+  return '<div class="action-card mail'+(it.caution?' caution':'')+(it.status==='keep'?' keep':'')+'">'
+    +'<div class="card-main"><div class="card-top-row">'+(it.caution?'<span class="mail-caution">⚠ 注意</span>':'')+'<span class="card-title">'+escHtml(it.subject||'（件名なし）')+'</span></div>'
+    +'<div class="card-sub">'+escHtml(it.from||'')+'　'+mailTimeLabel(it.recvMs)+((it.count||1)>1?'　返信など'+it.count+'通':'')
+    +(it.snippet?'<span class="mail-snip">'+escHtml(it.snippet)+'</span>':'')+'</div></div>'
+    +'<div class="mail-btns">'
+    +'<button class="mbtn ok" onclick="setMailStatus(event,\''+k+'\',\'done\')">✓ 確認（消す）</button>'
+    +(it.status==='keep'?'<button class="mbtn" onclick="setMailStatus(event,\''+k+'\',\'open\')">📌 解除</button>':'<button class="mbtn pin" onclick="setMailStatus(event,\''+k+'\',\'keep\')">📌 残す</button>')
+    +'<a href="'+link+'" target="_blank" rel="noopener">Gmailで開く ↗</a></div></div>';
+}
+function mailInboxSectionHtml(){
+  var g=buildMailInbox();
+  var total=g.open.length+g.keep.length;
+  var cls=g.open.length>0?' has':(total>0?' clear':'');
+  var label=g.open.length>0?('未確認'+g.open.length+(g.keep.length?' / 残す'+g.keep.length:'')+'件'):(g.keep.length?('📌残す'+g.keep.length+'件'):'0件');
+  var h='<div class="section"><div class="section-head" onclick="toggleSection(\'mailinbox\')"><span class="icon">📧</span><span class="title">メール（仕事・要確認）</span><span class="count'+cls+'">'+label+'</span></div><div class="section-body" id="body-mailinbox">';
+  if(mailInboxErr)h+='<div class="empty-msg">⚠ メール欄を読み込めませんでした（なし、ではなく取得失敗です）</div>';
+  else if(total===0)h+='<div class="empty-msg">確認待ちのメールはありません</div>';
+  else{g.open.concat(g.keep).forEach(function(it){h+=mailCardHtml(it);});}
+  if(lastMailDone&&mailInbox[lastMailDone])h+='<div style="text-align:center;padding:6px;"><button class="mbtn" onclick="setMailStatus(event,\''+escHtml(lastMailDone)+'\',\'open\')">↩ 直前に消したメールを戻す</button></div>';
+  return h+'</div></div>';
+}
+function setMailStatus(ev,key,status){
+  if(ev)ev.stopPropagation();
+  var it=mailInbox[key];if(!it)return;
+  it.status=status;
+  var upd={status:status};
+  if(status==='done'){it.doneAt=Date.now();upd.doneAt=it.doneAt;lastMailDone=key;}
+  else if(lastMailDone===key)lastMailDone=null;
+  db.ref('mail_ingest/inbox/'+key).update(upd).catch(function(e){alert('保存に失敗しました：'+(e&&e.message||e));});
+  render();
+}
+// ---- 自由メモ（全端末共通） ----
+function memoSectionHtml(){
+  return '<div class="section"><div class="section-head" onclick="toggleSection(\'memo\')"><span class="icon">📝</span><span class="title">メモ</span><span class="count" id="memo-state">'+(memoSavedAt?('保存 '+mailTimeLabel(memoSavedAt)):'未保存')+'</span></div>'
+    +'<div class="section-body" id="body-memo"><textarea class="memo-area" id="memo-text" placeholder="自由に書けます（このページを開く全端末で共通）" oninput="memoText=this.value;document.getElementById(\'memo-state\').textContent=\'未保存\';" onblur="saveMemo()">'+escHtml(memoText)+'</textarea>'
+    +'<div style="text-align:right;margin-top:6px;"><button class="mbtn ok" onclick="saveMemo()">保存</button></div></div></div>';
+}
+function saveMemo(){
+  var t=memoText;var now=Date.now();
+  db.ref('action_memo').set({text:t,updatedAt:now}).then(function(){
+    memoSavedAt=now;var el=document.getElementById('memo-state');if(el)el.textContent='保存 '+mailTimeLabel(now);
+  }).catch(function(e){var el=document.getElementById('memo-state');if(el)el.textContent='⚠ 保存失敗';console.warn('memo save',e);});
+}
+
 // ---- 完了状態の付与・並び替え ----
 function prepItems(sec,items,autoFn){
   var date=actDate(sec);
@@ -546,6 +625,7 @@ function contactStats(){
   count('kariwait',buildKariPending());
   count('sms',buildSmsUnsent());
   count('report',buildReportMissing());
+  total+=buildMailInbox().open.length;
   return {total:total,done:done};
 }
 function badgeHtml(st){
@@ -650,6 +730,8 @@ function render(){
         +'<div class="card-sub">'+sekouHtml(item)+(item.addr?'<span class="addr">📍'+escHtml(shortAddr(item.addr))+'</span>':'')+'</div>'+noteHtml(item));
     },'注目の案件はありません');
 
+    html+=mailInboxSectionHtml();
+
     html+=sectionHtml('kariwait','🗓','仮予約：回答・送信待ち',kariPending,kariWaitCardFn,'回答・送信待ちはありません');
 
     html+=sectionHtml('sms','💬','SMS未送信',smsUnsent,function(item){
@@ -667,10 +749,12 @@ function render(){
         +(item.addr?'　<span class="addr">📍'+escHtml(shortAddr(item.addr))+'</span>':'')+'</div>');
     },'未提出の報告書はありません');
 
+    html+=memoSectionHtml();
+
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-11-28-001</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-03-002</div>';
 }
 
 function kariCardFn(item){return kariCardSec('kari',item);}
