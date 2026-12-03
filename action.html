@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-28-001 -->
+<!-- VERSION: 2026-12-03-001 -->
+<!-- 【2026-12-03】読み込み中で固まる対策：各取得に15秒の時間制限を付け、案件以外が失敗しても画面は表示する -->
 <!-- 【2026-11-28 v001】メール新着のお知らせ帯(確認した、で消える)と「✉メール NEW」表示、中止・変更メールの警告表示を追加 -->
 <!-- 【2026-11-27 v005】メール取り込み(mail_ingest/status)の最終実行を確認し、30分以上止まっている／エラー／未稼働のときは画面上部に赤い警告を表示 -->
 <!-- 【2026-11-27 v004】タブ切替をやめ、左＝移動／右＝連絡の常時2列表示に変更（狭い画面では縦積み）。日付チップは左列の上に配置。連絡側の仮予約セクションはチェック保存名をkariwaitに変更 -->
@@ -114,7 +115,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 
 <div class="header">
   <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-11-28-001</span></h2>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-03-001</span></h2>
   <a class="hdr-link" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
@@ -269,7 +270,14 @@ function loadAll(){
   var p8=db.ref('mail_ingest/seenAt').once('value').then(function(snap){var v=snap.val();if(typeof v==='number'&&v>mailSeenAt)mailSeenAt=v;}).catch(function(){});
   var p9=db.ref('mail_ingest/alerts').once('value').then(function(snap){mailAlerts=snap.val()||{};}).catch(function(){mailAlerts={};});
   var p7=db.ref('mail_ingest/status').once('value').then(function(snap){mailStatus=snap.val();mailStatusErr=false;}).catch(function(){mailStatus=null;mailStatusErr=true;});
-  Promise.all([p1,p2,p3,p4,p5,p6,p7,p8,p9]).then(function(){
+  // どれか1つの取得が返ってこなくても「読み込み中」で固まらないよう、各取得に時間制限(15秒)を付ける
+  function guard(p,name,core){
+    return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(name+'の取得がタイムアウトしました'));},15000);})]).catch(function(e){
+      console.warn('取得失敗',name,e);
+      if(core)throw e;
+    });
+  }
+  Promise.all([guard(p1,'案件(app_tasks)',true),guard(p2,'ヘッダー',false),guard(p3,'SMS',false),guard(p4,'仮予約',false),guard(p5,'完了チェック',false),guard(p6,'マイカレンダー',false),guard(p7,'メール状態',false),guard(p8,'メール既読',false),guard(p9,'メール通知',false)]).then(function(){
     fullData={app_tasks:globalTasks,app_meta:{headers:globalHeaders}};
     render();
   }).catch(function(e){
@@ -690,7 +698,11 @@ function openKari(date,id){
 }
 
 // 認証セッションの復元が完了してからデータ取得する（未認証状態での即時アクセスによるpermission_denied対策）
+var authTimer=setTimeout(function(){
+  document.getElementById('mainContent').innerHTML='<div class="err">⚠ ログインの確認に時間がかかっています。通信状況を確認し、トップページ（index.html）から入り直してください。</div>';
+},15000);
 firebase.auth().onAuthStateChanged(function(user){
+  clearTimeout(authTimer);
   if(user){
     loadAll();
   }else{
