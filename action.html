@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-03-004 -->
+<!-- VERSION: 2026-12-04-001 -->
+<!-- 【2026-12-04 v001】左列の下見予定の直下に「📞 リフォーム下見日時を決める」を追加。リフォーム(ﾘ/ﾊﾘ)で下見日が未定(SF下見日もアプリ予定日も空)の案件、または日付だけで時間が未定の案件を、依頼からの経過日数が長い順に表示。担当者名・電話(タップで発信)付き。チェックは「今日連絡した」で日付ごとに保存。日付チップ(本日/明日/明後日)に関係なく常に全件表示 -->
 <!-- 【2026-12-03 v004】左の下見予定カードのチェック＝「現地下見完了」と連動。チェックすると案件の shitamiVisited(=モーダルの🚗下見実施チェックの「実施済み」)も立ち、チェックを外すと未確認に戻る(この画面で付けたものだけ。モーダルや報告書件数で完了になったものは従来どおり鍵付き)。明日・明後日のタブでは連動しない -->
 <!-- 【2026-12-03 v003】メモ欄を右列の一番上に移動。各欄の見出しに▼/▶を付け、開閉の状態を再描画しても保つように変更。「報告書未提出」は最初は閉じた状態(プルダウン)で、見出しをタップして開く -->
 <!-- 【2026-12-03 v002】右列に「📧 メール」欄(日程の定型文でない仕事メールの件名・差出人・冒頭。注意の言葉は赤字。「確認」で消す／「残す」で📌保持。Gmailで開くリンク付き)と「📝 メモ」欄(自由入力・全端末共通)を追加。画面下のバージョン表示を更新 -->
@@ -176,7 +177,7 @@ var TAB_NAMES=['今日','明日','明後日'];
 var currentTab=0;
 var mode='move'; // 'move'=移動 / 'contact'=連絡
 var CONTACT_SECS={contact:1,flag:1,kariwait:1,sms:1,report:1};
-function actDate(sec){return CONTACT_SECS[sec]?todayStr:tabDate(currentTab);}
+function actDate(sec){return (CONTACT_SECS[sec]||sec==='reformfix')?todayStr:tabDate(currentTab);}
 var globalTasks={};
 var globalHeaders=[];
 var fullData=null;
@@ -345,6 +346,57 @@ function buildShitamiByDate(dateStr){
     return (a.time||'99:99').localeCompare(b.time||'99:99');
   });
   return items;
+}
+
+
+// ---- リフォーム下見日時を決める（連絡して日時を決めるべき案件） ----
+// 対象：区分(c[3])がﾘ/ﾊﾘ。SF下見日(c[12])もアプリ予定日(obj.date)も空＝日時未定、または今日以降の日付だけ入って時間が空＝時間未定。
+// 除外：完了系ステータス／下見済み／施工日が過去。並びは「施工日が近い順→下見依頼日が古い順」。
+function buildReformSchedule(){
+  var items=[];
+  var doneSt=['施工完了','完了','キャンセル','中止','報告書提出済','施工日連絡済','下見実施済'];
+  Object.keys(globalTasks).forEach(function(key){
+    var obj=globalTasks[key];var c=obj.csvData;if(!c)return;
+    var kubun=getSafeVal(c,3).trim();
+    if(kubun!=='ﾘ'&&kubun!=='ﾊﾘ')return;
+    var sfSt=getSafeVal(c,1).trim();
+    var loSt=String(obj.localStatus||obj.local_status||'').trim();
+    if(doneSt.indexOf(sfSt)>-1||doneSt.indexOf(loSt)>-1)return;
+    if(obj.shitamiVisited)return;
+    var sekouYmd=formatYMD(getSafeVal(c,2));
+    if(sekouYmd&&sekouYmd<todayStr)return;
+    var sfDate=formatYMD(getSafeVal(c,12));
+    var appDate=obj.date?formatYMD(String(obj.date).replace(/\s+/g,'')):'';
+    var date=sfDate||appDate;
+    var time=(sfDate?getSafeVal(c,13):'')||obj.time||'';
+    var kind='';
+    if(!date)kind='日時未定';
+    else if(date>=todayStr&&!String(time).trim())kind='時間未定';
+    else return;
+    var reqYmd=formatYMD(getSafeVal(c,7));
+    var days=null;
+    if(reqYmd){days=Math.round((new Date(todayStr)-new Date(reqYmd))/86400000);if(isNaN(days))days=null;}
+    items.push({key:key,title:getSafeVal(c,4)||'名称未設定',addr:getSafeVal(c,11),sekou:fmtSekou(getSafeVal(c,2)),sekouYmd:sekouYmd,
+      who:getSafeVal(c,5).trim(),tel:getSafeVal(c,6).trim(),kind:kind,date:date,reqDays:days,reqYmd:reqYmd,
+      contacted:(loSt==='連絡済'),mail:!!obj.mailDerived,mailNew:isMailNew(obj)});
+  });
+  items.sort(function(a,b){
+    var sa=a.sekouYmd||'9999-99-99',sb=b.sekouYmd||'9999-99-99';
+    if(sa!==sb)return sa.localeCompare(sb);
+    return (a.reqYmd||'9999-99-99').localeCompare(b.reqYmd||'9999-99-99');
+  });
+  return items;
+}
+function reformSchedCardFn(item){
+  var tel=item.tel?'<a class="tel" href="tel:'+escHtml(String(item.tel).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">☎ '+escHtml(item.tel)+'</a>':'';
+  var urgent=(item.reqDays!==null&&item.reqDays>=7)?' style="background:#7c2d12;color:#fed7aa;"':'';
+  return cardWrap('reformfix',item,'contact','openTask(\''+escHtml(item.key)+'\')',
+    '<div class="card-top-row">'+mailTag(item)+'<span class="card-title">'+escHtml(item.title)+'</span></div>'
+    +'<div class="card-sub"><span class="tag"'+(item.kind==='日時未定'?' style="background:#7f1d1d;color:#fecaca;"':'')+'>'+escHtml(item.kind)+(item.date&&item.kind==='時間未定'?'（'+escHtml(item.date.replace(/^\d{4}-/,''))+'）':'')+'</span>'
+    +(item.contacted?'<span class="tag">連絡済・返事待ち</span>':'')
+    +(item.reqDays!==null?'<span class="tag"'+urgent+'>依頼から'+item.reqDays+'日</span>':'')
+    +sekouHtml(item)+'</div>'
+    +'<div class="card-sub">'+(item.who?'👤 '+escHtml(item.who)+'　':'')+tel+(item.addr?'　<span class="addr">📍'+escHtml(shortAddr(item.addr))+'</span>':'')+'</div>');
 }
 
 // ---- マイカレンダー（Googleカレンダー同期済みの個人予定。各タブの日付ぶん） ----
@@ -638,6 +690,7 @@ function moveStats(i){
   }
   count('shitami',buildShitamiByDate(date),function(it){return it.visited&&!it.byCheck;});
   if(i===0)count('karitoday',buildKariByDate(date));else count('kari',buildKariByDate(date));
+  buildReformSchedule().forEach(function(it){total++;if(isManualDone(todayStr,'reformfix',it.key))done++;}); // リフォーム下見日時の連絡(日付チップに関係なく常に今日の完了で数える)
   return {total:total,done:done};
 }
 // 連絡タブ：件数・完了数（常に今日の日付で保存）
@@ -721,6 +774,10 @@ function render(){
     var shitamiTitle=currentTab===0?'本日の下見予定':(TAB_NAMES[currentTab]+'の下見予定');
     html+=sectionHtml('shitami','📋',shitamiTitle,shitami,shitamiCardFn,currentTab===0?'対象なし':'下見予定なし');
 
+    var reformFix=prepItems('reformfix',buildReformSchedule());
+    tally(reformFix);
+    html+=sectionHtml('reformfix','📞','リフォーム：下見日時を決める（連絡）',reformFix,reformSchedCardFn,'下見日時が未定のリフォームはありません ✅');
+
     if(currentTab===0){
       var kariToday=prepItems('karitoday',buildKariByDate(date));
       tally(kariToday);
@@ -778,7 +835,7 @@ function render(){
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-03-004</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-04-001</div>';
 }
 
 function kariCardFn(item){return kariCardSec('kari',item);}
