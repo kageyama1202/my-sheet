@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-28-001 -->
+<!-- VERSION: 2026-12-05-001 -->
+<!-- 【2026-12-05】メール案件(mailDerived)をSF案件へ統合する機能を追加。邸名・区分・住所が一致するSF案件を「統合候補」として一覧し、確認ボタンを押したものだけ統合する(メール案件のメモ・順番・日時・注目/連絡必要・行動根拠をSF案件へ引き継ぎ、メール案件は過去案件(app_archive)へ退避してapp_tasksから外す。assignedCase/SMSの紐付けも付け替え、同じ現場の後続メールで重複案件を作らないよう mail_ingest/merged に目印を残す)。SF取込の保存後と画面を開いたときに自動で候補を探す -->
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -38,7 +39,7 @@
     ・ローカル入力済みのステータス/メモ/下見予定は保持されます<br>
     ・CSVから消えた案件はカレンダー等から外れます<br>
     ・<strong style="color:#ffd54f">ステータスが「完了」の案件、CSVから消えた案件は、削除せず「過去案件(app_archive)」へ退避されます</strong>（archive.htmlで検索・閲覧できます）</p>
-    <div style="font-size:11px;color:#888;margin-top:6px;">admin.html 2026-11-28-001</div>
+    <div style="font-size:11px;color:#888;margin-top:6px;">admin.html 2026-12-05-001</div>
 
     <input type="file" id="csvFile" accept=".csv" />
     <button id="uploadBtn" disabled>☁️ 最新データをクラウドへ保存</button>
@@ -52,6 +53,16 @@
       <button id="extSaveBtn" disabled>☁️ 受信した内容でクラウドへ保存</button>
       <label style="display:block;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="extAuto" style="width:auto;margin-right:6px;">🤖 自動保存（受信した内容に変化があれば、確認なしでクラウドへ保存）</label>
       <p id="extAutoInfo" style="margin:6px 0 0 0;font-size:12px;color:#888;"></p>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ★2026-12-05追加★ メール案件→SF案件の統合 -->
+    <div id="mergeBox" style="text-align:left;">
+      <div style="color:#64b5f6;font-weight:bold;font-size:14px;margin-bottom:6px;">✉ メール案件のSF案件への統合</div>
+      <p style="margin:0 0 8px 0;">メールから作られた案件と同じ現場のSF案件が入ったら、メール案件を消して1件にまとめます。邸名・区分・住所が合うものを候補に出します。<strong style="color:#ffd54f">統合ボタンを押したものだけ</strong>統合します（メール案件は過去案件に退避され、メモ・日時・注目などはSF案件へ引き継ぎます）。</p>
+      <button id="mergeFindBtn" style="width:auto;padding:8px 14px;font-size:13px;" disabled>🔍 統合候補を探す</button>
+      <div id="mergeList" style="margin-top:8px;font-size:12px;color:#ccc;"></div>
     </div>
 
     <hr class="divider">
@@ -83,6 +94,7 @@
     document.getElementById('uploadBtn').disabled=false;
     document.getElementById('cleanBtn').disabled=false;
     document.getElementById('rewriteBtn').disabled=false;
+    document.getElementById('mergeFindBtn').disabled=false;
 
     var logEl=document.getElementById('logArea');
     function log(msg,cls){logEl.style.display='block';logEl.innerHTML+='<div class="'+(cls||'info')+'">'+msg+'</div>';logEl.scrollTop=logEl.scrollHeight;}
@@ -414,6 +426,7 @@
               log('☁️ Firebaseへ書き込み中...');
               database.ref().update(updates).then(function(){
                 log('✅ 保存完了！','ok');
+                try{findMergeCandidates();}catch(e){}
                 if(opts.onSuccess)opts.onSuccess();
                 if(!opts.silent)alert('✅ 保存完了！\n\n新規: '+addCount+' / 更新: '+updateCount+' / 現役から外す: '+delCount+'\n過去案件へ退避: '+archivedCount+'件（「完了」'+kanryoSkipped+'件を含む）'+(restoredCount>0?'\n現役へ復帰: '+restoredCount+'件':'')+(migrated>0?'\nローカルデータ移植: '+migrated+'件':''));
                 finish();
@@ -558,6 +571,156 @@
         });
       });
     });
+
+
+    // ============================================================
+    // ★2026-12-05追加★ メール案件(mailDerived)→SF案件の統合
+    //   ・SF案件のキーはSalesforceのレコードID、メール案件のキーは mail_現場No。共通のIDが無いので、
+    //     邸名・区分・住所で「同じ現場の候補」を探し、人が確認して統合する（自動では消さない）
+    //   ・統合: メール案件の情報(メモ/順番/日時/注目/連絡必要/行動根拠)をSF案件の空欄へ引き継ぐ
+    //           → メール案件は app_archive へ退避して app_tasks から外す(Googleカレンダー・管理表の行は既存の仕組みで消える)
+    //           → assignedCase / SMSのcaseKey をSF案件へ付け替え
+    //           → mail_ingest/merged/{メール案件キー} に目印(同じ現場の後続メールで重複案件を作らないため)
+    // ============================================================
+    function mgNormName(s){
+      return String(s||'').normalize('NFKC').replace(/【[^】]*】/g,'').replace(/[\s　]+/g,'').replace(/(様邸|邸|様)$/,'').toLowerCase();
+    }
+    function mgAddrParts(s){
+      var a=String(s||'').normalize('NFKC').replace(/[\s　]+/g,'').replace(/^北海道/,'').replace(/^札幌市/,'');
+      a=a.replace(/丁目|番地|番|の/g,'-').replace(/号/g,'').replace(/[‐‑–—−－]/g,'-');
+      var m=a.match(/^([^0-9]*)/);
+      var town=m?m[1]:'';
+      var nums=(a.match(/[0-9]+/g)||[]);
+      return {town:town,nums:nums,raw:a};
+    }
+    function mgAddrMatch(a,b){
+      if(!a||!b)return 'unknown';
+      var x=mgAddrParts(a),y=mgAddrParts(b);
+      if(!x.town||!y.town)return 'unknown';
+      if(x.town!==y.town)return 'ng';
+      if(x.nums.length&&y.nums.length){
+        if(x.nums[0]!==y.nums[0])return 'ng'; // 条・丁目などの最初の数字が違えば別の場所
+        if(x.nums.length>1&&y.nums.length>1&&x.nums[1]!==y.nums[1])return 'town';
+        return 'ok';
+      }
+      return 'town';
+    }
+    function mgKubun(cols){return String((cols&&cols[3])||'').trim();}
+    function mgTitle(cols){return String((cols&&cols[4])||'').trim();}
+    function mgAddr(cols){return String((cols&&cols[11])||'').trim();}
+    function mgEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+    function findMergeCandidates(){
+      var box=document.getElementById('mergeList');
+      box.textContent='探しています...';
+      return database.ref('app_tasks').once('value').then(function(snap){
+        var all=snap.val()||{};
+        var mails=[],sfs=[];
+        Object.keys(all).forEach(function(k){
+          var o=all[k];if(!o||!o.csvData)return;
+          if(o.mailDerived)mails.push({key:k,obj:o});else sfs.push({key:k,obj:o});
+        });
+        if(!mails.length){box.innerHTML='<span style="color:#66bb6a">メール由来の案件はありません。</span>';return;}
+        var rows=[];
+        mails.forEach(function(m){
+          var mName=mgNormName(mgTitle(m.obj.csvData));
+          var mKubun=mgKubun(m.obj.csvData),mAddr=mgAddr(m.obj.csvData);
+          var cands=[];
+          if(mName.length>=2){
+            sfs.forEach(function(sf){
+              var sName=mgNormName(mgTitle(sf.obj.csvData));
+              if(!sName||sName.indexOf(mName)<0)return;
+              var sKubun=mgKubun(sf.obj.csvData);
+              if(mKubun&&sKubun&&mKubun!==sKubun)return; // 区分(SK/SB/SU)が違えば別の手配
+              var am=mgAddrMatch(mAddr,mgAddr(sf.obj.csvData));
+              var level=(am==='ok')?'高':(am==='ng'?'低':'中');
+              cands.push({key:sf.key,obj:sf.obj,level:level,addr:am});
+            });
+          }
+          var order={'高':0,'中':1,'低':2};
+          cands.sort(function(a,b){return order[a.level]-order[b.level];});
+          rows.push({mail:m,cands:cands});
+        });
+        var withC=rows.filter(function(r){return r.cands.length>0;});
+        var h='<div style="margin-bottom:6px;color:#ddd">メール案件 '+mails.length+'件中、統合候補あり '+withC.length+'件</div>';
+        if(!withC.length){h+='<div style="color:#888">統合できそうなSF案件はまだありません（SF側に同じ現場が入ると、ここに出ます）。</div>';}
+        withC.forEach(function(r){
+          var mc=r.mail.obj.csvData,mo=r.mail.obj;
+          var st=mo.mailState==='confirmed'?('確定 '+(mo.date||'')):(mo.mailState==='negotiating'?'日程調整中':'要確認');
+          h+='<div style="background:#12141c;border:1px solid #2a2d3a;border-radius:8px;padding:8px 10px;margin-bottom:8px;">'
+            +'<div style="color:#93c5fd;font-weight:bold">✉ '+mgEsc(mgTitle(mc))+' <span style="font-weight:normal;color:#999">（'+mgEsc(st)+'／'+mgEsc(mgAddr(mc))+'）</span></div>';
+          r.cands.forEach(function(c){
+            var cc=c.obj.csvData;
+            var lvColor=c.level==='高'?'#66bb6a':(c.level==='中'?'#ffd54f':'#ff8a80');
+            var note=c.addr==='ok'?'住所一致':(c.addr==='ng'?'住所が違う':(c.addr==='town'?'町名のみ一致':'住所の比較不可'));
+            h+='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #2a2d3a;">'
+              +'<span style="color:'+lvColor+';font-weight:bold">['+c.level+']</span> SF: '+mgEsc(mgTitle(cc))+' <span style="color:#999">（'+mgEsc(note)+'／'+mgEsc(mgAddr(cc))+'）</span><br>'
+              +'<button style="width:auto;padding:6px 12px;font-size:12px;margin:6px 0 0 0;" data-mg-mail="'+mgEsc(r.mail.key)+'" data-mg-sf="'+mgEsc(c.key)+'">この案件に統合する</button></div>';
+          });
+          h+='</div>';
+        });
+        box.innerHTML=h;
+        box.querySelectorAll('button[data-mg-mail]').forEach(function(b){
+          b.addEventListener('click',function(){mergeMailCase(b.getAttribute('data-mg-mail'),b.getAttribute('data-mg-sf'),b);});
+        });
+      }).catch(function(e){box.innerHTML='<span style="color:#ff6b6b">候補の検索に失敗しました: '+mgEsc(e&&e.message||e)+'</span>';});
+    }
+
+    function mergeMailCase(mailKey,sfKey,btn){
+      if(!confirm('メール案件を、このSF案件に統合します。\n\n・メール案件は過去案件に退避され、現役から外れます（Googleカレンダーの「メ｜」予定も消えます）\n・メモ・順番・日時・注目などは、SF案件の空欄へ引き継ぎます\n\nよろしいですか？'))return;
+      if(btn){btn.disabled=true;btn.textContent='統合中...';}
+      Promise.all([
+        database.ref('app_tasks/'+mailKey).once('value'),
+        database.ref('app_tasks/'+sfKey).once('value'),
+        database.ref('app_communications').once('value'),
+        database.ref('app_parked_mails').once('value'),
+        database.ref('app_sms_list').once('value')
+      ]).then(function(r){
+        var mo=r[0].val(),so=r[1].val();
+        if(!mo||!mo.mailDerived||!so||so.mailDerived){throw new Error('案件が見つからないか、すでに状態が変わっています。候補を探し直してください。');}
+        var now=Date.now(),u={};
+        var base='app_tasks/'+sfKey+'/';
+        function empty(v){return v===undefined||v===null||v===''||v===false;}
+        // メール案件 → SF案件へ、SF側が空のものだけ引き継ぐ
+        ['date','time','order','emailSent','finalReport','seqNo'].forEach(function(f){
+          if(!empty(mo[f])&&empty(so[f]))u[base+f]=mo[f];
+        });
+        if(!empty(mo.memo)){
+          u[base+'memo']=empty(so.memo)?mo.memo:(String(so.memo)+'\n【メール案件から】'+String(mo.memo));
+        }
+        if(mo.flagged&&!so.flagged){u[base+'flagged']=true;u[base+'flaggedNote']=mo.flaggedNote||'';}
+        if(mo.needsContact&&!so.needsContact){u[base+'needsContact']=true;u[base+'needsContactNote']=mo.needsContactNote||'';}
+        var mc=mo.csvData||[];
+        u[base+'mergedFromMail']={key:mailKey,title:mgTitle(mc),mailState:mo.mailState||'',mailEvent:mo.mailEvent||'',
+          subject:(mo.mailSource&&mo.mailSource.subject)||'',from:(mo.mailSource&&mo.mailSource.from)||'',
+          receivedAt:(mo.mailSource&&mo.mailSource.receivedAt)||0,note:String(mc[10]||'').slice(0,900),mergedAt:now};
+        // メール案件 → 過去案件へ退避
+        var STRIP={evSekoId:1,evShiId:1,sheetClaimed:1,csvData:1};
+        u['app_archive/'+mailKey+'/csvData']=mc;
+        Object.keys(mo).forEach(function(f){if(STRIP[f]||mo[f]===undefined||mo[f]===null)return;u['app_archive/'+mailKey+'/'+f]=mo[f];});
+        u['app_archive/'+mailKey+'/mergedInto']=sfKey;
+        u['app_archive/'+mailKey+'/mergedAt']=now;
+        u['app_tasks/'+mailKey]=null;
+        // 紐付けの付け替え
+        var moved=0;
+        [['app_communications','assignedCase',r[2].val()],['app_parked_mails','assignedCase',r[3].val()],['app_sms_list','caseKey',r[4].val()]].forEach(function(t){
+          var data=t[2]||{};
+          Object.keys(data).forEach(function(k){if(data[k]&&data[k][t[1]]===mailKey){u[t[0]+'/'+k+'/'+t[1]]=sfKey;moved++;}});
+        });
+        // 同じ現場の後続メールで重複案件を作らないための目印（mailPollGmailが見る）
+        u['mail_ingest/merged/'+mailKey]=sfKey;
+        return database.ref().update(u).then(function(){
+          log('✅ メール案件「'+mgTitle(mc)+'」をSF案件に統合しました（紐付け付け替え '+moved+'件）','ok');
+          return findMergeCandidates();
+        });
+      }).catch(function(e){
+        log('❌ 統合に失敗: '+(e&&e.message||e),'err');
+        alert('統合に失敗しました: '+(e&&e.message||e));
+        if(btn){btn.disabled=false;btn.textContent='この案件に統合する';}
+      });
+    }
+    document.getElementById('mergeFindBtn').addEventListener('click',function(){findMergeCandidates();});
+    setTimeout(function(){try{findMergeCandidates();}catch(e){}},1500);
 
     // ★2026-08-01追加★
     // タイムラグ等でGoogleカレンダー・すぷ氏の表示内容が現在のFirebase
