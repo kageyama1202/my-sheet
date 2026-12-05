@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-03-001 -->
+<!-- VERSION: 2026-12-05-001 -->
+<!-- 【2026-12-05】メール案件の✉マークを、邸名の前から区分(新/リ)の列へ移動 -->
 <!-- 【2026-12-03 v001】メール案件など「SFのCSVに施工日が無い案件」にも、モーダルで手動の施工日(manualSekouDate)を入れられるようにした。手動の施工日が入っていれば「施工日なし」扱いにせず、通常の案件と同じく今日の一覧に載り、施工日順に並ぶ(施工日欄は紫の太字)。メール由来(mailDerived)の案件は管理名の前に✉を付ける -->
 <!-- 【2026-12-01 v001】CPU常時30%超の原因だった注目/連絡/SMS/下見確認の点滅アニメーション(infinite)を廃止し、静的な色に変更。表示内容・動作は同じ -->
 <!-- 【2026-11-29 v002】1/1の黒行は注目/連絡/SMSがあっても行全体を黒にする(左2列の色と両立) -->
@@ -127,7 +128,7 @@ tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-12-03-001</span>
+<span style="font-size:10px;color:#aaa;">v2026-12-05-001</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
 <div class="filter-panel">
@@ -631,7 +632,7 @@ merged.forEach(function(item,idx){
             // 未照合（住所照合ツールをまだ実行していない案件）は特に何も表示しない
           }
         }else if(colIdx===6&&clean!==''){inner.innerHTML='<a href="tel:'+clean+'" class="link-text">'+disp+'</a>';}else{inner.textContent=disp;}
-        if(colIdx!==12&&clean!==''){td.addEventListener('mouseenter',function(cc){return function(){tooltip.textContent=cc;tooltip.style.display='block';};}(cv));td.addEventListener('mousemove',function(e){tooltip.style.left=(e.clientX+15)+'px';tooltip.style.top=(e.clientY+15)+'px';});td.addEventListener('mouseleave',function(){tooltip.style.display='none';});}}if(colIdx===4&&obj.mailDerived){var mailB=document.createElement('span');mailB.textContent='✉ ';mailB.title='メール由来の案件';mailB.style.color='#1565c0';inner.insertBefore(mailB,inner.firstChild);}td.appendChild(inner);tr.appendChild(td);}
+        if(colIdx!==12&&clean!==''){td.addEventListener('mouseenter',function(cc){return function(){tooltip.textContent=cc;tooltip.style.display='block';};}(cv));td.addEventListener('mousemove',function(e){tooltip.style.left=(e.clientX+15)+'px';tooltip.style.top=(e.clientY+15)+'px';});td.addEventListener('mouseleave',function(){tooltip.style.display='none';});}}if(colIdx===3&&obj.mailDerived){var mailB=document.createElement('span');mailB.textContent='✉';mailB.title='メール由来の案件';mailB.style.color='#1565c0';mailB.style.fontWeight='700';mailB.style.marginRight='2px';inner.insertBefore(mailB,inner.firstChild);}td.appendChild(inner);tr.appendChild(td);}
     // ★2026-11-29変更★ 備考の交替表示は廃止。注目理由・連絡内容は行のツールチップで見られる(詳細はaction.html右列)。
     if(obj.flagged||obj.needsContact){var tipParts=[];if(obj.flagged)tipParts.push('⚑ '+(obj.flaggedNote||'注目'));if(obj.needsContact)tipParts.push('📞 '+(obj.needsContactNote||'連絡必要'));tr.title=tipParts.join('\n');}
     tr.addEventListener('click',function(k){return function(e){if(e.target.tagName==='A')return;openCaseModal(k,globalTasks[k],globalHeaders,globalTasks,fullData,database,renderTable);};}(key));

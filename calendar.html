@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-06-001 -->
+<!-- VERSION: 2026-12-05-001 -->
+<!-- 【2026-12-05】メール案件は区分(新/リ)の位置に✉を付けて表示(例: 下✉新) -->
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -103,6 +104,7 @@
     <label><input type="checkbox" id="chkYotei" checked><span class="legend-dot" style="background:#ef6c00;"></span> 下見予定</label>
     <label><input type="checkbox" id="chkPersonal" checked><span class="legend-dot" style="background:#7b1fa2;"></span> マイカレンダー</label>
   </div>
+  <div style="font-size:10px;color:#aaa;text-align:right;padding:2px 8px;">calendar.html v2026-12-05-001</div>
   <div id="noDataMsg">⚠️ トップメニューに戻って「最新データを取得」してください。</div>
   <div class="cal-wrapper" id="calWrapper">
     <div class="cal-grid" id="calGrid"></div>
@@ -210,7 +212,7 @@
         var sekouDate=formatToYMD(getSafeVal(cols,2));
         if(status==="完了"&&sekouDate<todayStr)return;
         if(sekouDate&&sekouDate<todayStr)return;
-        var kubun=getKubun(cols);var shortType=getShortType(cols);var tei=getTeiName(cols);
+        var kubun=getKubun(cols);if(obj.mailDerived)kubun="✉"+kubun;var shortType=getShortType(cols);var tei=getTeiName(cols);
         var csvShitamiDate=formatToYMD(getSafeVal(cols,12));var csvShitamiTime=getSafeVal(cols,13).trim();
         var fbDate=obj.date||"";var fbTime=obj.time||"";
         if(showS&&sekouDate){if(!dm[sekouDate])dm[sekouDate]=[];dm[sekouDate].push({key:key,obj:obj,cols:cols,type:'sekou',label:"施"+kubun+" "+shortType+" "+tei,timeStr:''});}
