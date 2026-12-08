@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-05-001 -->
+<!-- VERSION: 2026-12-08-001 -->
+<!-- 【2026-12-08 v001】左列の「下見予定」と「仮予約」を1つの「行動（時間順）」欄に統合。時刻の早い順に混ぜて表示し、仮予約が一番下に埋もれて見落とすのを防止。時間未定のものは末尾（下見は順番順）。チェック済みも位置は動かさず薄く表示。チェックの保存先は従来のまま -->
 <!-- 【2026-12-05 v001】画面上部と下部のバージョン表示を、ファイル先頭のVERSIONと同じ値に更新(12/4の変更で画面側の表示が更新されておらず、GitHub Pagesの反映遅れと見分けられなかったため)。機能の変更なし -->
 <!-- 【2026-12-04 v002】リフォーム下見日時の欄は「SF下見日もアプリ下見予定日も両方空」の案件だけに限定(日付が入っていれば時間が空でも決定済みとして対象外) -->
 <!-- 【2026-12-04 v001】左列の下見予定の直下に「📞 リフォーム下見日時を決める」を追加。リフォーム(ﾘ/ﾊﾘ)で下見日が未定(SF下見日もアプリ予定日も空)の案件を、依頼からの経過日数が長い順に表示。担当者名・電話(タップで発信)付き。チェックは「今日連絡した」で日付ごとに保存。日付チップ(本日/明日/明後日)に関係なく常に全件表示 -->
@@ -133,7 +134,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 
 <div class="header">
   <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-05-001</span></h2>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-08-001</span></h2>
   <a class="hdr-link" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
@@ -768,24 +769,16 @@ function render(){
     var pcal=buildPersonalByDate(date);
     html+=sectionHtml('pcal','📅',(currentTab===0?'本日':TAB_NAMES[currentTab])+'のマイカレンダー',pcal,pcalCardFn,'予定なし');
 
-    var shitami=prepItems('shitami',buildShitamiByDate(date),function(it){return it.visited&&!it.byCheck;});
-    tally(shitami);
-    var shitamiTitle=currentTab===0?'本日の下見予定':(TAB_NAMES[currentTab]+'の下見予定');
-    html+=sectionHtml('shitami','📋',shitamiTitle,shitami,shitamiCardFn,currentTab===0?'対象なし':'下見予定なし');
+    // 下見予定＋仮予約を1本の時間順タイムラインにまとめる（チェック済みも位置は動かさない）
+    var tl=buildTimeline(date);
+    tally(tl);
+    var tlTitle=(currentTab===0?'本日':TAB_NAMES[currentTab])+'の行動（時間順：下見・仮予約）';
+    html+=sectionHtml('timeline','⏱',tlTitle,tl,timelineCardFn,currentTab===0?'本日の下見・仮予約なし':'下見・仮予約なし');
 
     var reformFix=prepItems('reformfix',buildReformSchedule());
     tally(reformFix);
     html+=sectionHtml('reformfix','📞','リフォーム：下見日時を決める（連絡）',reformFix,reformSchedCardFn,'下見日時が未定のリフォームはありません ✅');
 
-    if(currentTab===0){
-      var kariToday=prepItems('karitoday',buildKariByDate(date));
-      tally(kariToday);
-      html+=sectionHtml('karitoday','🗓','本日の仮予約',kariToday,function(it){return kariCardSec('karitoday',it);},'本日の仮予約なし');
-    }else{
-      var kariDay=prepItems('kari',buildKariByDate(date));
-      tally(kariDay);
-      html+=sectionHtml('kariday','🗓',TAB_NAMES[currentTab]+'の仮予約',kariDay,kariCardFn,'仮予約なし');
-    }
     leftHtml='<div class="col-head">🚗 移動'+badgeHtml(mv)+'</div>'+datesHtml()+'<div class="progress">'+TAB_NAMES[currentTab]+'の進捗：<b>'+doneAllCnt+'</b> / '+totalAll+' 件完了</div>'+html
       +'<div class="note">チェックは日付ごとに保存されます</div>';
   }
@@ -834,7 +827,47 @@ function render(){
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-05-001</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-08-001</div>';
+}
+
+
+// ---- 行動タイムライン（下見＋仮予約を時間順に統合） ----
+function timeToMin(t){
+  var m=String(t||'').match(/(\d{1,2})\s*[:：時]\s*(\d{2})?/);
+  if(!m)return null;
+  var h=parseInt(m[1],10),mi=m[2]?parseInt(m[2],10):0;
+  if(isNaN(h)||h>29)return null;
+  return h*60+mi;
+}
+function buildTimeline(date){
+  var list=[];
+  buildShitamiByDate(date).forEach(function(it){
+    var o=parseInt(it.order,10);
+    list.push({type:'shitami',sec:'shitami',item:it,key:it.key,min:timeToMin(it.time),ord:isNaN(o)?9999:o,
+      auto:!!(it.visited&&!it.byCheck)});
+  });
+  var kariSec=(currentTab===0)?'karitoday':'kari';
+  buildKariByDate(date).forEach(function(it){
+    list.push({type:'kari',sec:kariSec,item:it,key:it.key,min:timeToMin(it.time),ord:9999,auto:false});
+  });
+  list.sort(function(a,b){
+    var an=(a.min===null),bn=(b.min===null);
+    if(an!==bn)return an?1:-1;               // 時間未定は末尾
+    if(!an&&a.min!==b.min)return a.min-b.min;  // 早い順
+    if(a.type!==b.type)return a.type==='shitami'?-1:1; // 同時刻は下見→仮予約
+    return a.ord-b.ord;
+  });
+  return list.map(function(e,i){
+    var it=e.item;
+    it._tl=e;it._idx=i;it._auto=e.auto;
+    it._done=e.auto||isManualDone(date,e.sec,it.key);
+    return it;
+  });
+}
+function timelineCardFn(item){
+  var e=item._tl;
+  var html=(e.type==='shitami')?shitamiCardFn(item):kariCardSec(e.sec,item);
+  return html;
 }
 
 function kariCardFn(item){return kariCardSec('kari',item);}
@@ -844,7 +877,7 @@ function kariCardSec(sec,item){
     '<div class="card-top-row">'
     +(item.time?'<span class="card-time">🕐 '+escHtml(item.time)+'</span>':'')
     +'<span class="card-title">'+escHtml(item.title)+'</span></div>'
-    +'<div class="card-sub"><span class="tag">'+escHtml(item.kind)+'</span>'+escHtml(item.date)
+    +'<div class="card-sub"><span class="tag">🗓仮予約・'+escHtml(item.kind)+'</span>'+escHtml(item.date)
     +(item.area?'　📍'+escHtml(item.area):'')+'</div>');
 }
 
