@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<!-- VERSION: 2026-12-11-001 -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>仮予約</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<link rel="stylesheet" href="shared-modal.css">
+<script src="shared-modal.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f6f4;
+    --surface: #ffffff;
+    --surface2: #f1f8e9;
+    --border: #dcedc8;
+    --accent: #1565c0;
+    --accent-dim: rgba(21,101,192,0.10);
+    --kari: #e65100;
+    --kari-dim: rgba(230,81,0,0.12);
+    --kakutei: #2e7d32;
+    --kakutei-dim: rgba(46,125,50,0.12);
+    --text: #222;
+    --text-dim: #777;
+    --danger: #c62828;
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #topBar { flex: 0 0 auto; padding: 10px 14px 4px; }
+  #scrollWrap { flex: 1 1 auto; overflow-y: auto; padding: 0 14px 20px; }
+  #mainArea { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
+  #calSection { flex: 1 1 auto; display: flex; overflow: hidden; border-top: 1px solid var(--border); }
+  #calLeft { width: 50%; overflow-y: auto; padding: 10px; box-sizing: border-box; border-right: 1px solid var(--border); }
+  #calRight { width: 50%; overflow-y: auto; padding: 10px; box-sizing: border-box; }
+  @media (max-width: 720px) {
+    #calSection { flex-direction: column; overflow-y: auto; }
+    #calLeft, #calRight { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    #calSection { flex: 1 1 auto; }
+    #mainArea { overflow-y: auto; }
+  }
+  .form-heading { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: var(--text-dim); margin-bottom: 16px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 13px; font-weight: 700; color: #2e7d32; margin-bottom: 10px; }
+  label { display: block; font-size: 12px; color: var(--text-dim); margin: 10px 0 4px; }
+  input[type=date], input[type=time], input[type=text], textarea, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px;
+    font-size: 15px;
+    outline: none;
+    font-family: var(--font);
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 50px; }
+  .ac-wrap { position: relative; }
+  .ac-list {
+    display: none; position: absolute; left: 0; right: 0; top: calc(100% + 2px);
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    max-height: 170px; overflow-y: auto; z-index: 50; box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+  }
+  .ac-item { padding: 10px 12px; font-size: 14px; color: var(--text); cursor: pointer; }
+  .ac-item:hover { background: var(--accent); color: #fff; }
+  .row2 { display: flex; gap: 8px; }
+  .row2 > div { flex: 1; }
+  button.primary {
+    width: 100%;
+    margin-top: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary:active { opacity: 0.75; }
+  button.primary:disabled { opacity: 0.5; }
+  #formMsg { font-size: 13px; margin-top: 8px; min-height: 16px; white-space: pre-line; }
+  #formMsg.err { color: var(--danger); }
+  #formMsg.ok { color: var(--kakutei); }
+
+  .slot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--surface2);
+    margin-bottom: 6px;
+    cursor: pointer;
+    border-left: 3px solid var(--kari);
+  }
+  .slot.kakutei { border-left-color: var(--kakutei); }
+  .slot .time { font-weight: 700; font-size: 13px; min-width: 92px; color: var(--accent); }
+  .slot .who { font-size: 13px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: var(--kari-dim); color: var(--kari); font-weight: 700; }
+  .badge.kakutei { background: var(--kakutei-dim); color: var(--kakutei); }
+  .empty { color: var(--text-dim); font-size: 13px; padding: 6px 2px; }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface2);
+    margin-bottom: 6px;
+    cursor: pointer;
+  }
+  .list-item .d { font-size: 12px; color: var(--text-dim); min-width: 78px; }
+  .list-item .t { font-weight: 700; font-size: 13px; min-width: 88px; color: var(--accent); }
+  .list-item .w { font-size: 13px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .target-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 14px;
+    font-size: 15px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .target-btn:active { opacity: 0.7; }
+  .target-btn.current { border-color: var(--accent); color: var(--accent); }
+
+  .switch-target {
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+    margin-bottom: 14px;
+    display: inline-block;
+  }
+
+  .week-nav {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; overflow-x: auto; }
+  .week-col { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 3px; min-height: 60px; }
+  .week-col.today { border-color: var(--accent); }
+  .week-col-head { text-align: center; margin-bottom: 4px; cursor: pointer; }
+  .week-col-head .wd { font-size: 9px; color: #666; }
+  .week-col-head .dnum { font-size: 13px; font-weight: 700; }
+  .week-col.today .dnum { color: var(--accent); }
+  .week-item {
+    background: var(--bg);
+    border-radius: 5px;
+    padding: 3px 4px;
+    margin-bottom: 3px;
+    cursor: pointer;
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+  .week-item .wi-tm { color: var(--accent); font-weight: 700; display: block; }
+  .week-item .wi-tt { color: #333; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week-empty { font-size: 9px; color: var(--text-dim); text-align: center; padding: 6px 0; }
+
+  .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .month-wd { text-align: center; font-size: 10px; color: #666; padding-bottom: 4px; }
+  .month-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    min-height: 40px;
+    padding: 3px 2px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 10px;
+  }
+  .month-cell.otherMonth { opacity: 0.35; }
+  .month-cell.today { border-color: var(--accent); }
+  .month-cell.selected { background: var(--accent-dim); border-color: var(--accent); }
+  .month-cell .mnum { font-weight: 700; font-size: 12px; }
+  .month-cell .mcount { color: var(--accent); font-size: 9px; margin-top: 2px; }
+
+  .agenda-day-item {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .agenda-day-item:active { background: var(--surface2); }
+  .agenda-day-item .adi-ord { display: inline-block; min-width: 34px; color: var(--accent); font-weight: 700; }
+  .agenda-day-item .adi-tm { display: inline-block; min-width: 46px; color: #555; }
+  .agenda-day-item .adi-ar { color: var(--text-dim); }
+  .agenda-day-item .adi-nt { color: #8d6e63; font-size: 11px; margin-left: 34px; }
+
+  .day-group { margin-bottom: 14px; }
+  .day-group:last-child { margin-bottom: 0; }
+  .day-group-header { font-size: 12px; font-weight: 700; color: #444; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .day-group-header.is-today { color: var(--accent); }
+  .agenda-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 7px;
+    background: var(--surface2);
+    margin-bottom: 4px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .agenda-item .ord { min-width: 20px; color: var(--text-dim); font-size: 11px; }
+  .agenda-item .tm { min-width: 42px; color: var(--accent); font-weight: 700; font-size: 11px; }
+  .agenda-item .tt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 新規仮予約モーダル */
+  #createOverlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 1100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  #createOverlay.show { display: flex; }
+  #formSection {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 16px 16px 24px;
+    box-sizing: border-box;
+  }
+  @media (min-width: 721px) {
+    #createOverlay { align-items: center; }
+    #formSection { border-radius: 14px; }
+  }
+  #formHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  #formHead .form-heading { margin-bottom: 0; }
+  #createCloseBtn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--text); }
+  #newBtnBar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 14px 8px; }
+  #newBtnBar .new-btn { flex: 1; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  #newBtnBar .new-btn:active { opacity: 0.75; }
+  .cand-del { font-size: 11px; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--danger); background: #fff; color: var(--danger); cursor: pointer; }
+  .cand-del:active { opacity: 0.7; }
+
+  /* modal */
+  #overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 1000;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  #overlay.show { display: flex; }
+  #modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    width: 100%;
+    max-width: 480px;
+    padding: 18px;
+    padding-bottom: 30px;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+  #modal h3 { font-size: 15px; margin-bottom: 10px; }
+  #modal .mrow { font-size: 13px; color: #444; margin-bottom: 6px; }
+  #modal .mrow b { color: #000; }
+  #modal .mbtns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  #modal .mbtns button { flex: 1 1 100px; padding: 11px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+  #modal .close { background: var(--surface2); color: var(--text); }
+  #modal .del { background: var(--danger); color: #fff; }
+  #modal .conf { background: var(--kakutei); color: #fff; }
+  #modal .mail { background: var(--accent); color: #fff; }
+  #modal .sms { background: #2e7d5b; color: #fff; }
+  #modal .permit { background: var(--kakutei); color: #fff; }
+  #modal .decline { background: var(--danger); color: #fff; }
+
+  .cand-act {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .cand-act:active { opacity: 0.7; }
+
+  #authNote { font-size: 12px; color: var(--text-dim); margin-bottom: 10px; }
+  #adminBadge { display: inline-block; font-size: 10px; background: var(--accent-dim); color: var(--accent); padding: 2px 7px; border-radius: 5px; margin-left: 6px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="topBar">
+  <div id="navLinks" style="display:none;margin-bottom:4px;font-size:14px;font-weight:700;">
+    <a href="index.html" style="color:var(--accent);text-decoration:none;margin-right:14px;">◀ トップ</a>
+    <a href="schedule-check.html" style="color:var(--accent);text-decoration:none;">🗓 スケジュールチェック</a>
+  </div>
+  <span id="adminBadge" style="display:none;">管理者</span>
+  <div id="authNote" class="sub" style="margin-bottom:0;">読み込み中...</div>
+  <div style="font-size:10px;color:#666;">ver 2026-12-11-001（登録モーダル版）</div>
+  <div id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:var(--kari);margin-top:4px;"></div>
+</div>
+
+<!-- 対象者選択画面 -->
+<div id="targetPicker" style="display:none;flex:1;overflow-y:auto;padding:0 14px 20px;">
+  <div class="card">
+    <h2>誰の予定を仮予約しますか？</h2>
+    <div id="targetList"></div>
+  </div>
+</div>
+
+<!-- 本体（対象者選択後に表示） -->
+<div id="mainArea" style="display:none;">
+
+  <div id="newBtnBar">
+    <span class="switch-target" onclick="backToPicker()" style="margin-bottom:0;white-space:nowrap;">← 対象者を変更</span>
+    <button type="button" class="new-btn" onclick="openCreateModal()">＋ 新規仮予約</button>
+  </div>
+  <input type="date" id="viewDate" style="display:none;">
+
+  <div id="calSection">
+    <div id="calLeft">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <button class="week-nav" onclick="shiftMonth(-1)">◀</button>
+        <div id="monthLabel" style="font-size:12px;color:#555;"></div>
+        <button class="week-nav" onclick="shiftMonth(1)">▶</button>
+      </div>
+      <div id="monthGrid" class="month-grid"></div>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">数字は下見件数。日付タップで右側の予定に切り替わります。</div>
+    </div>
+    <div id="calRight">
+      <div id="dayAgendaHeader" style="font-size:12px;font-weight:700;color:#2e7d32;margin-bottom:8px;"></div>
+      <div id="dayAgendaList"><div class="empty">読み込み中...</div></div>
+    </div>
+  </div>
+
+</div>
+
+  <div id="createOverlay" onclick="if(event.target===this)closeCreateModal()">
+  <div id="formSection">
+    <div id="formHead"><h2 class="form-heading">新規仮予約（現調依頼）</h2><button type="button" id="createCloseBtn" onclick="closeCreateModal()">✕ 閉じる</button></div>
+    <div class="sub" id="targetLabel" style="margin-bottom:4px;"></div>
+    <div class="sub" id="replyNote" style="margin-bottom:12px;"></div>
+
+    <label>案件名</label>
+    <input type="text" id="fCaseName" placeholder="例：〇〇邸 SK下見">
+    <label>候補日・時間 <span style="color:var(--danger);">必須</span>（複数登録可）</label>
+    <div id="dateRows"></div>
+    <button type="button" class="week-nav" id="addDateRowBtn" style="width:100%;margin-top:2px;margin-bottom:10px;">＋ 候補日を追加</button>
+    <label>担当者（このデータを入力している人） <span style="color:var(--danger);">必須</span></label>
+    <div class="ac-wrap">
+      <input type="text" id="fTantou" list="tantouOptions" autocomplete="off">
+      <div class="ac-list" id="fTantouSuggest"></div>
+    </div>
+    <datalist id="tantouOptions"></datalist>
+    <label>住所（簡易）</label>
+    <input type="text" id="fArea" list="areaOptions" placeholder="例：豊平区、江別市 など">
+    <datalist id="areaOptions">
+      <option value="北区"><option value="西区"><option value="厚別区"><option value="手稲区">
+      <option value="東区"><option value="清田区"><option value="豊平区"><option value="中央区">
+      <option value="南区"><option value="白石区">
+      <option value="江別市"><option value="北広島市"><option value="倶知安町"><option value="岩見沢市">
+      <option value="南幌町"><option value="石狩市"><option value="その他">
+    </datalist>
+    <label>メールアドレス <span style="color:var(--danger);">※電話番号とどちらか必須</span></label>
+    <div class="ac-wrap">
+      <input type="text" id="fEmail" list="emailOptions" placeholder="example@example.com" autocomplete="off">
+      <div class="ac-list" id="fEmailSuggest"></div>
+    </div>
+    <datalist id="emailOptions"></datalist>
+    <label>電話番号 <span style="color:var(--danger);">※メールとどちらか必須</span></label>
+    <div class="ac-wrap">
+      <input type="text" id="fTel" list="telOptions" placeholder="09012345678" autocomplete="off">
+      <div class="ac-list" id="fTelSuggest"></div>
+    </div>
+    <datalist id="telOptions"></datalist>
+    <label>内容などのメモ</label>
+    <textarea id="fMemo" placeholder="例：相談したい内容など"></textarea>
+    <label>図面など添付（任意）</label>
+    <input type="file" id="fAttachment" accept="image/*,.pdf">
+    <div id="attachMsg" style="font-size:11px;color:var(--text-dim);margin-top:4px;"></div>
+    <button class="primary" id="submitBtn" onclick="submitReservation()">この日時で押さえて返答を待つ</button>
+    <div id="formMsg"></div>
+  </div>
+</div>
+
+<!-- 正規の案件モーダル（shared-modal.js用）。kari権限や対象外ユーザーには読み取り専用に切り替える -->
+<div id="modal-overlay">
+  <div id="modal-content">
+    <button id="modal-close">✕ 閉じる</button>
+    <div id="readonly-note" style="display:none;background:#fff3cd;color:#7a5b00;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:10px;">閲覧のみ（この画面からの編集はできません）</div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal">
+    <h3 id="mTitle"></h3>
+    <div id="modalRows"></div>
+    <div id="mContactBtns" class="mbtns" style="display:none;"></div>
+    <div class="mbtns">
+      <button class="close" onclick="closeModal()">閉じる</button>
+      <button class="permit" id="mPermitBtn" style="display:none;" onclick="markPermit()">対応可能にする</button>
+      <button class="decline" id="mDeclineBtn" style="display:none;" onclick="markDecline()">対応不可にする</button>
+      <button class="close" id="mResetBtn" style="display:none;" onclick="resetToKari()">仮に戻す</button>
+      <button class="del" id="mDelBtn" style="display:none;" onclick="deleteCurrentSlot()">削除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ 設定 ============
+var firebaseConfig = {
+  apiKey: "AIzaSyDznSykpSebsejNdQtpOgfORuzZSoW3_fs",
+  authDomain: "project-6745138395263517914.firebaseapp.com",
+  databaseURL: "https://project-6745138395263517914-default-rtdb.firebaseio.com",
+  projectId: "project-6745138395263517914",
+  storageBucket: "project-6745138395263517914.firebasestorage.app",
+  messagingSenderId: "1054295910908",
+  appId: "1:1054295910908:web:4072df05bd90bbdc896a79"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+var rawDb = firebase.database(); // users/{userKey}/... を明示パスで扱う（scopedDatabaseは使わない）
+var rawStorage = firebase.storage();
+
+var isAdmin = false;
+var isKari = false;
+var myUserKey = null;   // 自分がstaffログインしている場合の自分のuserKey（無ければnull）
+var currentUid = null;
+var targetUserKey = null; // 今、誰の枠に仮予約しているか
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+function getUrlDateParam() {
+  // today.html/calendar.htmlの仮予約モーダルから「日付変更はこちら」で
+  // ?date=YYYY-MM-DD 付きで飛んできた場合、その日を初期表示日にする。
+  try {
+    var v = new URLSearchParams(location.search).get('date');
+    return (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
+  } catch (e) { return null; }
+}
+function getUrlOpenIdParam() {
+  // 同じくtoday.html/calendar.htmlから ?open=<仮予約ID> 付きで飛んできた場合、
+  // 該当の仮予約を自動でモーダル表示する（再入力の手間を省くため）。
+  try { return new URLSearchParams(location.search).get('open') || null; } catch (e) { return null; }
+}
+var currentDate = getUrlDateParam() || todayStr();
+var urlOpenId = getUrlOpenIdParam();
+var currentModalPath = null; // "date/id"
+var currentModalRecord = null; // 確定時の連絡アプリ起動用
+var kariTargets = {};
+function pad(n){ return n < 10 ? '0'+n : ''+n; }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+// mailto:/sms:が環境によって反応しない場合の保険として、本文をクリップボードにコピーする。btnEl渡すとボタン上に一時的に「コピーしました」を表示。
+function copyTextFallback(text, btnEl) {
+  function done(ok) {
+    if (!btnEl) { if (!ok) alert('コピーできませんでした。手動でコピーしてください：\n\n' + text); return; }
+    var original = btnEl.textContent;
+    btnEl.textContent = ok ? '✓ コピーしました' : 'コピー失敗';
+    setTimeout(function () { btnEl.textContent = original; }, 1500);
+    if (!ok) alert('コピーできませんでした。手動でコピーしてください：\n\n' + text);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () { done(false); });
+  } else {
+    done(false);
+  }
+}
+// 営業時間（8:00〜19:00、必要ならここの数字だけ変更）外にメール/SMSを開こうとした場合、
+// 一呼吸置く確認を挟む。mailto:/sms:を開くのはあくまで下書きを開くだけで実送信はしないが、
+// 押し忘れ防止も兼ねて誤って夜間に送るのを防ぐ。OKならsendFnを実行、キャンセルなら何もしない
+// （ステータス自体は既に保存済みなので、翌朝あらためて同じボタンを押せばよい）。
+var BUSINESS_HOUR_START = 8;
+var BUSINESS_HOUR_END = 19;
+function guardSendTime(sendFn) {
+  var h = new Date().getHours();
+  if (h >= BUSINESS_HOUR_START && h < BUSINESS_HOUR_END) { sendFn(); return; }
+  if (confirm('現在営業時間外です（' + BUSINESS_HOUR_START + ':00〜' + BUSINESS_HOUR_END + ':00推奨）。\n今開くと夜間に相手に届く可能性があります。\n\nこのまま開きますか？（キャンセルすれば送信されません。翌朝あらためてこのボタンを押してください）')) {
+    sendFn();
+  }
+}
+
+function createDateRow(defaultDate) {
+  var wrap = document.createElement('div');
+  wrap.className = 'date-row-group';
+  wrap.style.cssText = 'margin-bottom:10px;';
+
+  var row = document.createElement('div');
+  row.className = 'date-row';
+  row.style.cssText = 'display:flex;gap:6px;align-items:center;';
+  var d = document.createElement('input');
+  d.type = 'date'; d.className = 'cDate'; d.style.flex = '1.3';
+  d.value = defaultDate || document.getElementById('viewDate').value;
+  var t = document.createElement('select');
+  t.className = 'cTime'; t.style.flex = '1';
+  t.innerHTML = generateTimeOptions();
+  var rm = document.createElement('button');
+  rm.type = 'button'; rm.textContent = '×';
+  rm.style.cssText = 'padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:15px;';
+  rm.onclick = function () {
+    if (document.querySelectorAll('#dateRows .date-row-group').length > 1) wrap.remove();
+  };
+  row.appendChild(d); row.appendChild(t); row.appendChild(rm);
+
+  // 日付・時間を選んだその場で重複／前後1.2時間チェックを表示（送信前に気付けるように）
+  var conflictBox = document.createElement('div');
+  conflictBox.className = 'date-row-conflict';
+  conflictBox.style.cssText = 'font-size:11.5px;margin-top:4px;white-space:pre-line;display:none;';
+  function updateRowConflict() {
+    var dv = d.value, tv = t.value;
+    if (!dv || !tv) { conflictBox.style.display = 'none'; return; }
+    var conf = getDayConflicts(dv, tv, null);
+    if (conf.exact.length) {
+      conflictBox.style.color = 'var(--danger)';
+      conflictBox.textContent = '⛔ 入力不可：この日時には既に予定があります：' + conf.exact.map(conflictItemLabel).join('、');
+      conflictBox.style.display = 'block';
+    } else if (conf.nearby.length) {
+      conflictBox.style.color = 'var(--kari)';
+      conflictBox.textContent = '⚠ 前後1.2時間以内に予定あり：' + conf.nearby.map(conflictItemLabel).join('、');
+      conflictBox.style.display = 'block';
+    } else {
+      conflictBox.style.display = 'none';
+    }
+  }
+  d.addEventListener('change', updateRowConflict);
+  t.addEventListener('change', updateRowConflict);
+
+  wrap.appendChild(row);
+  wrap.appendChild(conflictBox);
+  return wrap;
+}
+function addDateRow() {
+  // 直前の行と同じ日付を初期値にする（同じ日の別時間を入れやすくするため）
+  var last = document.querySelectorAll('#dateRows .cDate');
+  var def = last.length ? last[last.length - 1].value : '';
+  document.getElementById('dateRows').appendChild(createDateRow(def));
+}
+function openCreateModal() {
+  // カレンダーで選んでいる日を候補日の初期値にする
+  var rows = document.querySelectorAll('#dateRows .date-row-group');
+  var untouched = rows.length === 1 && !document.getElementById('fCaseName').value.trim();
+  if (untouched) resetDateRows();
+  document.getElementById('formMsg').textContent = '';
+  document.getElementById('formMsg').className = '';
+  document.getElementById('createOverlay').classList.add('show');
+}
+function closeCreateModal() {
+  document.getElementById('createOverlay').classList.remove('show');
+}
+function resetDateRows() {
+  var box = document.getElementById('dateRows');
+  box.innerHTML = '';
+  box.appendChild(createDateRow());
+}
+
+document.getElementById('viewDate').value = currentDate;
+document.getElementById('dateRows').appendChild(createDateRow());
+document.getElementById('addDateRowBtn').onclick = addDateRow;
+
+// ============ 認証 ============
+// 既にlogin.html経由でこのブラウザにスタッフ/管理者セッションがあれば、それをそのまま使う。
+// セッションが無ければ、この機能専用のkari-login.html（専用PIN）へ誘導する。
+firebase.auth().onAuthStateChanged(function (user) {
+  if (user) {
+    afterAuth(user);
+  } else {
+    redirectToKariLogin();
+  }
+});
+
+function redirectToKariLogin() {
+  var here = location.pathname.split('/').pop() || 'kari-yoyaku.html';
+  location.replace('kari-login.html?return=' + encodeURIComponent(here));
+}
+
+function afterAuth(user) {
+  currentUid = user.uid;
+  user.getIdTokenResult().then(function (res) {
+    var claims = res.claims || {};
+    isAdmin = !!claims.admin;
+    isKari = claims.role === 'kari';
+    myUserKey = claims.userKey || null;
+
+    if (!isAdmin && !isKari && claims.role !== 'staff') {
+      firebase.auth().signOut().then(redirectToKariLogin);
+      return;
+    }
+
+    // 仮予約用アカウント(外部)にはトップ等への導線を出さない。管理者・スタッフのみ表示
+    document.getElementById('navLinks').style.display = isKari ? 'none' : 'block';
+    document.getElementById('adminBadge').style.display = isAdmin ? 'inline-block' : 'none';
+    document.getElementById('authNote').textContent = isAdmin
+      ? '管理者としてアクセス中です。'
+      : (isKari ? '仮予約用アカウントでアクセス中です。' : 'スタッフとしてアクセス中です。');
+
+    loadTargets();
+  });
+}
+
+// ============ 対象者選択 ============
+function loadTargets() {
+  rawDb.ref('config/kari_targets').once('value').then(function (snap) {
+    kariTargets = snap.val() || {};
+    renderTargetPicker();
+  }).catch(function (e) {
+    document.getElementById('authNote').textContent = '対象者リストの取得に失敗しました：' + e.message;
+  });
+}
+
+function renderTargetPicker() {
+  var box = document.getElementById('targetList');
+  box.innerHTML = '';
+  var keys = Object.keys(kariTargets);
+  if (keys.length === 0) {
+    box.innerHTML = '<div class="empty">対象者が未登録です（config/kari_targetsに追加してください）</div>';
+  }
+  keys.forEach(function (key) {
+    var btn = document.createElement('button');
+    btn.className = 'target-btn' + (key === myUserKey ? ' current' : '');
+    btn.textContent = (kariTargets[key].name || key) + (key === myUserKey ? '（自分）' : '');
+    btn.onclick = function () { selectTarget(key); };
+    box.appendChild(btn);
+  });
+  document.getElementById('targetPicker').style.display = 'block';
+  document.getElementById('mainArea').style.display = 'none';
+
+  // staff/adminとして自分のuserKeyが分かっていれば、選び直す手間を省くため自動選択。
+  // 仮予約(kari)ロールはどの対象にするか毎回選ぶ必要がある（自分の枠を持たないため）。
+  if (myUserKey && kariTargets[myUserKey] && !isKari) {
+    selectTarget(myUserKey);
+  }
+}
+
+function backToPicker() {
+  if (targetUserKey) {
+    rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots').off();
+    rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots/' + currentDate).off();
+  }
+  targetUserKey = null;
+  document.getElementById('targetPicker').style.display = 'block';
+  document.getElementById('mainArea').style.display = 'none';
+}
+
+function selectTarget(key) {
+  targetUserKey = key;
+  document.getElementById('targetLabel').textContent = '対象：' + (kariTargets[key].name || key);
+  document.getElementById('replyNote').textContent = '入力確認後、' + (kariTargets[key].name || key) + 'から可否・調整有無のお返事をさせていただきます。';
+  document.getElementById('targetPicker').style.display = 'none';
+  document.getElementById('mainArea').style.display = 'flex';
+  loadCaseData(key);
+  initData();
+}
+
+// ============ 既存の案件・個人予定（参考表示） ============
+var targetTasks = {};
+var targetPersonal = {};
+function loadCaseData(key) {
+  targetTasks = {};
+  targetPersonal = {};
+  window.__kariGlobalHeaders = [];
+  rawDb.ref('users/' + key + '/app_tasks').once('value').then(function (snap) {
+    targetTasks = snap.val() || {};
+    renderMonthCalendar(); renderDayAgenda();
+  }).catch(function (e) { console.warn('app_tasks取得失敗', e); });
+  rawDb.ref('users/' + key + '/personal_calendar').once('value').then(function (snap) {
+    targetPersonal = snap.val() || {};
+    renderMonthCalendar(); renderDayAgenda();
+  }).catch(function (e) { console.warn('personal_calendar取得失敗', e); });
+  rawDb.ref('users/' + key + '/app_meta/headers').once('value').then(function (snap) {
+    window.__kariGlobalHeaders = snap.val() || [];
+  }).catch(function (e) { console.warn('app_meta取得失敗', e); });
+  loadContacts(key);
+}
+
+// ============ 担当者・連絡先の候補（一度入力したものを保存して再利用） ============
+// kari_contacts（フォーム送信時に保存）に加え、既存のkari_yoyaku_slots（過去にこの
+// 仮予約ページで実際に入力された全件）からも候補を集める。kari_contactsが空でも、
+// 過去の仮予約さえあれば候補として出てくる。
+var targetContacts = {}; // sanitizedKey -> {tantou, email, tel}
+function sanitizeContactKey(name) {
+  return name.trim().replace(/[.#$\[\]\/]/g, '_').substring(0, 60);
+}
+function loadContacts(key) {
+  targetContacts = {};
+  rawDb.ref('users/' + key + '/kari_contacts').once('value').then(function (snap) {
+    targetContacts = snap.val() || {};
+    renderContactOptions();
+  }).catch(function (e) { console.warn('kari_contacts取得失敗', e); });
+}
+function collectContactList() {
+  var list = Object.keys(targetContacts).map(function (k) { return targetContacts[k]; });
+  Object.keys(allKariSlotsData || {}).forEach(function (date) {
+    Object.keys(allKariSlotsData[date] || {}).forEach(function (id) {
+      list.push(allKariSlotsData[date][id]);
+    });
+  });
+  return list;
+}
+function dedupKeyFor(field, v) {
+  // 表記ゆれ（スペースの入れ方など）が違うだけの同一値を重複として弾くための正規化キー
+  if (field === 'tel') return normalizePhoneModal(v);
+  if (field === 'email') return v.trim().toLowerCase();
+  return v.trim().replace(/\s+/g, '');
+}
+function uniqueContactValues(field) {
+  var seen = {}, out = [];
+  collectContactList().forEach(function (c) {
+    var v = (c[field] || '').trim();
+    if (!v) return;
+    var key = dedupKeyFor(field, v);
+    if (seen[key]) return;
+    seen[key] = true; out.push(v);
+  });
+  return out;
+}
+function renderContactOptions() {
+  document.getElementById('tantouOptions').innerHTML = uniqueContactValues('tantou').map(function (v) { return '<option value="' + escapeHtml(v) + '">'; }).join('');
+  document.getElementById('emailOptions').innerHTML = uniqueContactValues('email').map(function (v) { return '<option value="' + escapeHtml(v) + '">'; }).join('');
+  document.getElementById('telOptions').innerHTML = uniqueContactValues('tel').map(function (v) { return '<option value="' + escapeHtml(v) + '">'; }).join('');
+}
+function findContactBy(field, value) {
+  value = (value || '').trim();
+  if (!value) return null;
+  var list = collectContactList();
+  for (var i = 0; i < list.length; i++) {
+    if ((list[i][field] || '') === value) return list[i];
+  }
+  return null;
+}
+function wireContactAutofill() {
+  document.getElementById('fTantou').addEventListener('change', function () {
+    var c = findContactBy('tantou', this.value);
+    if (c) {
+      if (c.email && !document.getElementById('fEmail').value) document.getElementById('fEmail').value = c.email;
+      if (c.tel && !document.getElementById('fTel').value) document.getElementById('fTel').value = c.tel;
+    }
+  });
+  document.getElementById('fEmail').addEventListener('change', function () {
+    var c = findContactBy('email', this.value);
+    if (c) {
+      if (c.tantou && !document.getElementById('fTantou').value) document.getElementById('fTantou').value = c.tantou;
+      if (c.tel && !document.getElementById('fTel').value) document.getElementById('fTel').value = c.tel;
+    }
+  });
+  document.getElementById('fTel').addEventListener('change', function () {
+    var c = findContactBy('tel', this.value);
+    if (c) {
+      if (c.tantou && !document.getElementById('fTantou').value) document.getElementById('fTantou').value = c.tantou;
+      if (c.email && !document.getElementById('fEmail').value) document.getElementById('fEmail').value = c.email;
+    }
+  });
+}
+// クリックで選べる候補リスト（datalistはiOS Safari等で候補が出ないことがあるため独自実装）
+function wireClickSuggest(inputId, listId, field) {
+  var input = document.getElementById(inputId);
+  var box = document.getElementById(listId);
+  if (!input || !box) return;
+  function itemsFor(q) {
+    var all = uniqueContactValues(field);
+    if (!q) return all;
+    return all.filter(function (v) { return v.toLowerCase().indexOf(q.toLowerCase()) !== -1; });
+  }
+  function render(q) {
+    var items = itemsFor(q);
+    if (items.length === 0) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.innerHTML = items.map(function (v) { return '<div class="ac-item" data-v="' + escapeHtml(v) + '">' + escapeHtml(v) + '</div>'; }).join('');
+    box.style.display = 'block';
+    box.querySelectorAll('.ac-item').forEach(function (el) {
+      // mousedown/touchstartでblurより先に発火させ、候補選択を確実に反映する
+      var pick = function (e) {
+        e.preventDefault();
+        input.value = el.getAttribute('data-v');
+        box.style.display = 'none';
+        input.dispatchEvent(new Event('change'));
+      };
+      el.addEventListener('mousedown', pick);
+      el.addEventListener('touchstart', pick);
+    });
+  }
+  input.addEventListener('focus', function () { render(this.value); });
+  input.addEventListener('input', function () { render(this.value); });
+  input.addEventListener('blur', function () { setTimeout(function () { box.style.display = 'none'; }, 150); });
+}
+wireContactAutofill();
+wireClickSuggest('fTantou', 'fTantouSuggest', 'tantou');
+wireClickSuggest('fEmail', 'fEmailSuggest', 'email');
+wireClickSuggest('fTel', 'fTelSuggest', 'tel');
+function saveContact(tantou, email, tel) {
+  if (!tantou) return;
+  var key = sanitizeContactKey(tantou);
+  rawDb.ref('users/' + targetUserKey + '/kari_contacts/' + key).set({
+    tantou: tantou, email: email || '', tel: tel || '', updated_at: Date.now()
+  }).then(function () {
+    targetContacts[key] = { tantou: tantou, email: email || '', tel: tel || '' };
+    renderContactOptions();
+  }).catch(function (e) { console.warn('kari_contacts保存失敗', e); });
+}
+function formatToYMD(v) {
+  if (!v) return '';
+  var s = String(v).trim();
+  var m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (!m) return '';
+  return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+}
+function countCandidateGroup(groupId) {
+  var c = 0;
+  Object.keys(allKariSlotsData).forEach(function (date) {
+    var day = allKariSlotsData[date];
+    Object.keys(day).forEach(function (id) {
+      if (day[id].candidate_group === groupId) c++;
+    });
+  });
+  return c;
+}
+function extractArea(addr) {
+  if (!addr) return '';
+  var a = addr.replace(/\s+/g, '');
+  var s = a.match(/札幌市(.+?区)/); if (s) return s[1];
+  var c = a.match(/北海道(.+?市)/); if (c && !c[1].includes('札幌')) return c[1];
+  var t = a.match(/郡(.+?[町村])/); if (t) return t[1];
+  return 'その他';
+}
+// 仮予約の状態(status)に応じたバッジ絵文字とラベルを返す。確定は過去データ用の互換表示（対応可能として扱う）
+function kariStatusBadge(status) {
+  if (status === '許可' || status === '確定') return { badge: '🟢', label: '対応可能' };
+  if (status === '断り') return { badge: '❌', label: '対応不可' };
+  return { badge: '🟠', label: '仮予約' };
+}
+function buildDayItems(date) {
+  var items = [];
+  Object.keys(targetTasks).forEach(function (key) {
+    var obj = targetTasks[key]; var cols = obj.csvData; if (!cols) return;
+    var shitami = formatToYMD(cols[12]);
+    var yotei = formatToYMD(obj.date);
+    var title = cols[4] || '(無題)';
+    var time = cols[13] || obj.time || '';
+    var order = obj.order || '';
+    var area = extractArea(cols[11] || '');
+    if (shitami === date) {
+      items.push({ badge: obj.shitamiVisited ? '✅' : '🔵', kindLabel: '下見', title: title, area: area, time: time, order: order, note: obj.timeNote || '', obj: obj, caseKey: key, date: date });
+    }
+    if (yotei === date && yotei !== shitami) {
+      items.push({ badge: obj.shitamiVisited ? '✅' : '🟠', kindLabel: '下見予定', title: title, area: area, time: obj.time || '', order: order, note: obj.timeNote || '', obj: obj, caseKey: key, date: date });
+    }
+  });
+  var pday = targetPersonal[date];
+  if (pday) {
+    Object.keys(pday).forEach(function (id) {
+      var ev = pday[id];
+      items.push({ badge: '📅', kindLabel: '個人予定', title: ev.title || '', area: '', time: ev.allDay ? '終日' : (ev.start || ''), order: '', personal: true, date: date });
+    });
+  }
+  var kday = (allKariSlotsData[date]) || {};
+  Object.keys(kday).forEach(function (id) {
+    var e = kday[id];
+    var groupTag = e.candidate_group ? '（候補' + countCandidateGroup(e.candidate_group) + '件中）' : '';
+    var sb = kariStatusBadge(e.status);
+    var needsSend = (e.status === '許可' || e.status === '断り') && !e.replied;
+    items.push({
+      badge: sb.badge,
+      kindLabel: sb.label,
+      title: (e.case_name || '') + (e.tantou ? '（' + e.tantou + '）' : '') + groupTag + (e.attachment_url ? ' 📎' : '') + (needsSend ? ' 📤未送信' : ''),
+      area: e.area || '', time: e.start || '',
+      order: '',
+      kari: true, kariDate: date, kariId: id, kariE: e,
+      declined: e.status === '断り'
+    });
+  });
+  items.sort(function (a, b) {
+    var oa = parseInt(a.order, 10); var ob = parseInt(b.order, 10);
+    var oaKey = isNaN(oa) ? 9999 : oa;
+    var obKey = isNaN(ob) ? 9999 : ob;
+    if (oaKey !== obKey) return oaKey - obKey;
+    return (a.time || '99:99').localeCompare(b.time || '99:99');
+  });
+  return items;
+}
+
+// ============ 日時重複チェック（同時刻＝入力不可／前後72分＝警告のみ） ============
+function timeToMinutesK(t) {
+  if (!t) return null;
+  var p = String(t).split(':');
+  if (p.length < 2) return null;
+  var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+  if (isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
+}
+// date/timeの候補について、その対象者の当日の予定（下見=app_tasks、個人予定、仮予約=kari 全ステータス）と
+// 突き合わせ、exact=同時刻（入力不可）／nearby=前後72分以内（警告のみ）を返す。
+// 各要素はbuildDayItems()の生アイテム（time/badge/title/area等を含む）そのもの。
+// excludeKariId：自分自身（移動元の仮予約など）を比較対象から除外したい場合に指定。
+function getDayConflicts(date, time, excludeKariId) {
+  var result = { exact: [], nearby: [] };
+  var tMin = timeToMinutesK(time);
+  if (!date || tMin == null) return result;
+  var items = buildDayItems(date);
+  items.forEach(function (it) {
+    if (excludeKariId && it.kari && it.kariId === excludeKariId) return;
+    // 断り済みの仮予約は「空いている」とみなし、重複判定の対象から外す
+    if (it.declined) return;
+    if (!it.time) return;
+    // 終日の個人予定（例：私用、終日）は特定時刻を持たないため時刻比較できないが、
+    // その日に予定が入っていること自体を見落とさないよう、候補時刻に関わらず警告(nearby)に含める
+    if (it.personal && it.time === '終日') { result.nearby.push(it); return; }
+    var iMin = timeToMinutesK(it.time);
+    if (iMin == null) return;
+    if (iMin === tMin) result.exact.push(it);
+    else if (Math.abs(iMin - tMin) <= 72) result.nearby.push(it);
+  });
+  return result;
+}
+// 重複チェック結果アイテムを表示用テキストに整形
+function conflictItemLabel(it) {
+  var titleText = it.title || it.kindLabel || '';
+  return it.time + ' ' + it.badge + ' ' + titleText + (it.area ? '【' + it.area + '】' : '');
+}
+// 「◯月◯日の予定を見る」リンク用：右側カレンダーをその日に切り替え、開いているモーダルは閉じる
+function jumpToDate(date) {
+  closeCreateModal();
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('modal-overlay').style.display = 'none';
+  document.getElementById('viewDate').value = date;
+  attachDayListener(date);
+  var calSection = document.getElementById('calSection');
+  if (calSection) calSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+var viewMonthDate = null; // 月間カレンダーの表示対象月（Dateの1日）
+
+function countShitami(date) {
+  var c = 0;
+  Object.keys(targetTasks).forEach(function (key) {
+    var obj = targetTasks[key]; var cols = obj.csvData; if (!cols) return;
+    if (formatToYMD(cols[12]) === date) c++;
+  });
+  return c;
+}
+
+function renderMonthCalendar() {
+  var box = document.getElementById('monthGrid');
+  if (!box || !currentDate) return;
+  if (!viewMonthDate) viewMonthDate = dateFromStr(currentDate);
+  var y = viewMonthDate.getFullYear(), m = viewMonthDate.getMonth();
+  var firstDay = new Date(y, m, 1);
+  var startOffset = firstDay.getDay();
+  var gridStart = new Date(y, m, 1 - startOffset);
+  var today = todayStr();
+  var labels = ['日', '月', '火', '水', '木', '金', '土'];
+  var html = labels.map(function (l) { return '<div class="month-wd">' + l + '</div>'; }).join('');
+  for (var i = 0; i < 42; i++) {
+    var d = new Date(gridStart); d.setDate(gridStart.getDate() + i);
+    var ds = dateToStr(d);
+    var otherMonth = d.getMonth() !== m;
+    var count = countShitami(ds);
+    var cls = 'month-cell' + (otherMonth ? ' otherMonth' : '') + (ds === today ? ' today' : '') + (ds === currentDate ? ' selected' : '');
+    html += '<div class="' + cls + '" data-pick="' + ds + '"><div class="mnum">' + d.getDate() + '</div>' + (count > 0 ? '<div class="mcount">' + count + '</div>' : '') + '</div>';
+  }
+  box.innerHTML = html;
+  document.getElementById('monthLabel').textContent = y + '年' + (m + 1) + '月';
+  box.querySelectorAll('[data-pick]').forEach(function (el) {
+    el.onclick = function () {
+      var ds = this.getAttribute('data-pick');
+      document.getElementById('viewDate').value = ds;
+      attachDayListener(ds);
+    };
+  });
+}
+
+function shiftMonth(delta) {
+  if (!viewMonthDate) viewMonthDate = dateFromStr(currentDate);
+  viewMonthDate.setMonth(viewMonthDate.getMonth() + delta);
+  renderMonthCalendar();
+}
+
+function renderDayAgenda() {
+  var box = document.getElementById('dayAgendaList');
+  var head = document.getElementById('dayAgendaHeader');
+  if (!box || !currentDate) return;
+  var d = dateFromStr(currentDate);
+  var labels = ['日', '月', '火', '水', '木', '金', '土'];
+  head.textContent = (d.getMonth() + 1) + '/' + d.getDate() + '（' + labels[d.getDay()] + '）の予定';
+
+  var items = buildDayItems(currentDate);
+  if (items.length === 0) {
+    box.innerHTML = '<div class="empty">この日の予定はありません</div>';
+    return;
+  }
+  box.innerHTML = items.map(function (it, idx) {
+    var mainText = it.kari ? it.title : (it.personal ? it.title : it.title);
+    var area = (!it.personal && it.area) ? '<span class="adi-ar">【' + escapeHtml(it.area) + '】</span>' : '';
+    var ov = parseInt(it.order, 10);
+    // 断り済みの仮予約は一覧から消さず、薄く・打ち消し線で表示する
+    var declinedStyle = it.declined ? ' style="opacity:0.55;"' : '';
+    var declinedTextStyle = it.declined ? ' style="text-decoration:line-through;"' : '';
+    // モーダルの「その日の下見予定」と同じ1行表示: 順 → 時間 → マーク 案件名【エリア】
+    return '<div class="agenda-day-item" data-idx="' + idx + '"' + declinedStyle + '>'
+      + '<span class="adi-ord">' + ((!isNaN(ov) && ov >= 1) ? '順' + ov : '－') + '</span>'
+      + '<span class="adi-tm">' + (it.time || '--:--') + '</span> '
+      + '<span' + declinedTextStyle + '>' + it.badge + ' ' + escapeHtml(mainText) + '</span>' + area
+      + (it.note ? '<div class="adi-nt">📝 ' + escapeHtml(it.note) + '</div>' : '')
+      + '</div>';
+  }).join('');
+  box.querySelectorAll('.agenda-day-item').forEach(function (el) {
+    var idx = parseInt(el.getAttribute('data-idx'), 10);
+    var it = items[idx];
+    if (!it) return;
+    el.onclick = function () {
+      if (it.kari) openModal(it.kariDate, it.kariId, it.kariE);
+      else if (it.personal) openPersonalInfoModal(it);
+      else openRealCaseModal(it);
+    };
+  });
+
+  if (urlOpenId) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].kari && items[i].kariId === urlOpenId) {
+        var target = items[i];
+        urlOpenId = null;
+        setTimeout(function () { openModal(target.kariDate, target.kariId, target.kariE); }, 0);
+        break;
+      }
+    }
+  }
+}
+
+// ============ データ購読 ============
+function slotsRef(date) {
+  return rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots/' + date);
+}
+function slotsRootRef() {
+  return rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots');
+}
+
+var dayListenerDate = null;
+function initData() {
+  viewMonthDate = dateFromStr(currentDate);
+  attachDayListener(currentDate);
+  document.getElementById('viewDate').onchange = function () {
+    attachDayListener(this.value);
+  };
+  subscribeUpcoming();
+}
+
+function attachDayListener(date) {
+  if (dayListenerDate) slotsRef(dayListenerDate).off('value', renderDayView);
+  currentDate = date;
+  dayListenerDate = date;
+  slotsRef(date).on('value', renderDayView);
+  var dObj = dateFromStr(date);
+  if (!viewMonthDate || viewMonthDate.getFullYear() !== dObj.getFullYear() || viewMonthDate.getMonth() !== dObj.getMonth()) {
+    viewMonthDate = new Date(dObj.getFullYear(), dObj.getMonth(), 1);
+  }
+  renderMonthCalendar(); renderDayAgenda();
+}
+
+// ============ 月間カレンダー共通ユーティリティ ============
+var allKariCounts = {}; // date(YYYY-MM-DD) -> 件数（互換のため保持、現状未使用）
+var allKariSlotsData = {}; // date(YYYY-MM-DD) -> {id: entry}
+function dateFromStr(s) { var p = s.split('-'); return new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2])); }
+function dateToStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+// メール／SMS文面用：8/20(木) のような短い日付表記
+function fmtDateShort(ds) {
+  var d = dateFromStr(ds);
+  var wd = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + wd + ')';
+}
+
+var currentDaySlots = {};
+function renderDayView(snap) {
+  currentDaySlots = snap.val() || {};
+  renderMonthCalendar();
+  renderDayAgenda();
+}
+
+function subscribeUpcoming() {
+  slotsRootRef().on('value', function (snap) {
+    var all = snap.val() || {};
+    allKariSlotsData = all;
+    allKariCounts = {};
+    Object.keys(all).forEach(function (date) {
+      var dayData = all[date];
+      allKariCounts[date] = Object.keys(dayData).length;
+    });
+    renderMonthCalendar();
+    renderDayAgenda();
+    renderContactOptions();
+    renderPendingBadge();
+  });
+}
+// 「まだ許可/断りを決めていない」「決めたけどまだ送信していない」件数を表示する
+function renderPendingBadge() {
+  var el = document.getElementById('pendingBadge');
+  if (!el) return;
+  var decisionCount = 0, sendCount = 0;
+  Object.keys(allKariSlotsData).forEach(function (d) {
+    Object.keys(allKariSlotsData[d] || {}).forEach(function (id) {
+      var e = allKariSlotsData[d][id];
+      var st = e.status || '仮';
+      if (st === '仮') decisionCount++;
+      else if ((st === '許可' || st === '断り') && !e.replied) sendCount++;
+    });
+  });
+  if (decisionCount === 0 && sendCount === 0) { el.style.display = 'none'; return; }
+  var parts = [];
+  if (decisionCount > 0) parts.push('📩 未回答 ' + decisionCount + '件');
+  if (sendCount > 0) parts.push('📤 未送信 ' + sendCount + '件');
+  el.textContent = parts.join('　');
+  el.style.display = 'block';
+}
+
+// ============ モーダル ============
+function rowsHtml(rows) {
+  return rows.map(function (r) {
+    return '<div class="mrow"><b>' + escapeHtml(r.label) + '：</b>' + escapeHtml(r.value) + '</div>';
+  }).join('');
+}
+
+// 許可／断り／仮に戻す ができるのは対象者本人 or 管理者（依頼を出した側(kari)は自分で可否を決めない）
+function canDecideStatus() {
+  return isAdmin || (myUserKey && myUserKey === targetUserKey);
+}
+
+function openModal(date, id, e) {
+  currentModalPath = date + '/' + id;
+  currentModalRecord = { date: date, e: e };
+  var canDelete = isAdmin || isKari || (myUserKey === targetUserKey);
+  var st = e.status || '仮';
+  document.getElementById('mTitle').textContent = date + ' の仮予約';
+  document.getElementById('modalRows').innerHTML = rowsHtml([
+    { label: '案件名', value: e.case_name || '(未入力)' },
+    { label: '時間', value: e.start || '' },
+    { label: '担当者', value: e.tantou || '(未入力)' },
+    { label: '住所（簡易）', value: e.area || '(未入力)' },
+    { label: 'メール', value: e.email || '(未入力)' },
+    { label: '電話番号', value: e.tel || '(未入力)' },
+    { label: 'メモ', value: e.memo || '(メモなし)' },
+    { label: '状態', value: kariStatusBadge(st).badge + ' ' + kariStatusBadge(st).label + (((st === '許可' || st === '断り') && !e.replied) ? '（📤未送信）' : '') }
+  ]);
+  if (e.attachment_url) {
+    document.getElementById('modalRows').innerHTML += '<div class="mrow"><b>添付：</b><a href="' + e.attachment_url + '" target="_blank" style="color:var(--accent);">📎 ' + escapeHtml(e.attachment_name || 'ファイルを開く') + '</a></div>';
+  }
+
+  // 📅 同じ案件の候補日が複数ある場合、一覧表示＋その場で許可／断りを操作できるようにする
+  if (e.candidate_group) {
+    var groupId = e.candidate_group;
+    var members = [];
+    Object.keys(allKariSlotsData).forEach(function (d) {
+      Object.keys(allKariSlotsData[d] || {}).forEach(function (mid) {
+        var m = allKariSlotsData[d][mid];
+        if (m.candidate_group === groupId) members.push({ date: d, id: mid, e: m });
+      });
+    });
+    members.sort(function (a, b) { return (a.date + (a.e.start || '')).localeCompare(b.date + (b.e.start || '')); });
+    var canDec = canDecideStatus();
+    var listHtml = members.map(function (m) {
+      var mst = m.e.status || '仮';
+      var sb = kariStatusBadge(mst);
+      var isSelf = (m.date === date && m.id === id);
+      var actions = '';
+      if (canDec) {
+        if (mst !== '許可' && mst !== '確定') actions += '<button type="button" class="cand-act" data-d="' + m.date + '" data-i="' + m.id + '" data-s="許可">対応可能</button>';
+        if (mst !== '断り' && mst !== '確定') actions += '<button type="button" class="cand-act" data-d="' + m.date + '" data-i="' + m.id + '" data-s="断り">対応不可</button>';
+        if (mst === '許可' || mst === '断り' || mst === '確定') actions += '<button type="button" class="cand-act" data-d="' + m.date + '" data-i="' + m.id + '" data-s="仮">仮に戻す</button>';
+      }
+      if (canDelete && mst !== '確定') actions += '<button type="button" class="cand-del" data-d="' + m.date + '" data-i="' + m.id + '">削除</button>';
+      var mNeedsSend = (mst === '許可' || mst === '断り') && !m.e.replied;
+      return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;' + (isSelf ? 'background:var(--accent-dim);' : '') + '">'
+        + '<span style="min-width:88px;">' + m.date + '</span><span style="min-width:44px;color:var(--accent);">' + (m.e.start || '') + '</span>'
+        + '<span style="min-width:56px;">' + sb.badge + sb.label + (mNeedsSend ? ' 📤' : '') + '</span>'
+        + '<span style="flex:1;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">' + actions + '</span>'
+        + '</div>';
+    }).join('');
+    document.getElementById('modalRows').innerHTML += '<div class="mrow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"><b>候補日一覧（同じ案件・' + members.length + '件）：</b>'
+      + '<div style="margin-top:4px;">' + listHtml + '</div>'
+      + (canDec ? '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button type="button" id="mGroupMailBtn" style="flex:1 1 100px;padding:9px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-size:12px;">📧 メールでまとめて連絡</button><button type="button" id="mGroupSmsBtn" style="flex:1 1 100px;padding:9px;border-radius:6px;border:none;background:#2e7d5b;color:#fff;cursor:pointer;font-size:12px;">💬 SMSでまとめて連絡</button><button type="button" id="mGroupCopyBtn" style="flex:1 1 80px;padding:9px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;">📋 コピー</button></div>' : '')
+      + (canDelete ? '<button type="button" id="mCancelGroupBtn" style="margin-top:8px;width:100%;padding:9px;border-radius:6px;border:none;background:var(--danger);color:#fff;cursor:pointer;font-size:12px;">この案件の候補をすべて削除</button>' : '')
+      + '</div>';
+    document.querySelectorAll('.cand-act').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setSlotStatus(this.getAttribute('data-d'), this.getAttribute('data-i'), this.getAttribute('data-s'));
+        closeModal();
+      });
+    });
+    document.querySelectorAll('.cand-del').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        deleteCandidate(this.getAttribute('data-d'), this.getAttribute('data-i'));
+      });
+    });
+    var groupMailBtn = document.getElementById('mGroupMailBtn');
+    if (groupMailBtn) groupMailBtn.onclick = function () { sendGroupReply(groupId, 'mail'); };
+    var groupSmsBtn = document.getElementById('mGroupSmsBtn');
+    if (groupSmsBtn) groupSmsBtn.onclick = function () { sendGroupReply(groupId, 'sms'); };
+    var groupCopyBtn = document.getElementById('mGroupCopyBtn');
+    if (groupCopyBtn) groupCopyBtn.onclick = function () {
+      var parts = buildGroupReplyParts(groupId);
+      if (!parts) { alert('まだ対応可否が決まっていません'); return; }
+      copyTextFallback(parts.subject + '\n\n' + parts.body, this);
+      markRepliedMulti(parts.replyTargets);
+    };
+    var cancelGroupBtn = document.getElementById('mCancelGroupBtn');
+    if (cancelGroupBtn) cancelGroupBtn.onclick = function () { cancelGroup(groupId); };
+  }
+
+  // 📅 日付・時間の変更（案件名・担当者・連絡先・メモ等はそのまま、日時だけ移動する）
+  if (canDelete) {
+    document.getElementById('modalRows').innerHTML +=
+      '<div class="mrow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">' +
+      '<b>📅 日付・時間を変更：</b>' +
+      '<div style="display:flex;gap:6px;margin-top:6px;">' +
+      '<input type="date" id="mMoveDate" value="' + date + '" style="flex:1.3;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);">' +
+      '<select id="mMoveTime" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);">' + generateTimeOptions() + '</select>' +
+      '<button type="button" id="mMoveBtn" style="padding:8px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;white-space:nowrap;">変更する</button>' +
+      '</div><div id="mMoveMsg" style="font-size:12px;margin-top:4px;white-space:pre-line;"></div>' +
+      '</div>';
+    document.getElementById('mMoveTime').value = e.start || '';
+    document.getElementById('mMoveBtn').onclick = function () { moveCurrentSlot(); };
+  }
+
+  var contactBox = document.getElementById('mContactBtns');
+  var contactHtml = '';
+  var needsSendNote = (st === '許可' || st === '断り') && !e.replied
+    ? '<div style="font-size:11px;color:var(--kari);font-weight:700;margin-bottom:4px;">📤 まだ送信していません</div>' : '';
+  if (e.email) contactHtml += '<button class="mail" id="mMailBtn">📧 メールで連絡</button>';
+  if (e.tel) contactHtml += '<button class="sms" id="mSmsBtn">💬 SMSで連絡</button>';
+  if (e.email || e.tel) contactHtml += '<button class="close" id="mCopyBtn">📋 本文をコピー</button>';
+  contactBox.innerHTML = needsSendNote + '<div style="display:flex;gap:8px;width:100%;">' + contactHtml + '</div>';
+  contactBox.style.display = (contactHtml || needsSendNote) ? 'block' : 'none';
+  if (e.email) document.getElementById('mMailBtn').onclick = function () { guardSendTime(function () { location.href = buildMailto(date, e); markReplied(date, id); }); };
+  if (e.tel) document.getElementById('mSmsBtn').onclick = function () { guardSendTime(function () { location.href = buildSms(date, e); markReplied(date, id); }); };
+  if (e.email || e.tel) document.getElementById('mCopyBtn').onclick = function () {
+    var parts = kariMailParts(date, e);
+    copyTextFallback(parts.subject + '\n\n' + parts.body, this);
+    markReplied(date, id);
+  };
+
+  document.getElementById('mDelBtn').style.display = canDelete ? 'block' : 'none';
+  var canDec2 = canDecideStatus();
+  document.getElementById('mPermitBtn').style.display = (canDec2 && st !== '許可' && st !== '確定') ? 'block' : 'none';
+  document.getElementById('mDeclineBtn').style.display = (canDec2 && st !== '断り') ? 'block' : 'none';
+  document.getElementById('mResetBtn').style.display = (canDec2 && (st === '許可' || st === '断り' || st === '確定')) ? 'block' : 'none';
+
+  document.getElementById('overlay').classList.add('show');
+}
+
+// 仮予約1件のstatusを更新（仮／許可／断り／確定は共通のフィールドで扱う）。
+// 許可/断り/仮への変更は「まだ送信していない」扱いにリセットする(replied:false)。cbは更新成功後に呼ばれる。
+function setSlotStatus(date, id, status, cb) {
+  rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots/' + date + '/' + id).update({ status: status, replied: false })
+    .then(function () { if (cb) cb(); })
+    .catch(function (e) { alert('更新できませんでした：' + e.message); });
+}
+// 実際にメール/SMSを開いた・本文をコピーした時に「送信済み」マークを付ける（送信待ちバッジから消すため）
+function markReplied(date, id) {
+  rawDb.ref('users/' + targetUserKey + '/kari_yoyaku_slots/' + date + '/' + id).update({ replied: true })
+    .catch(function (e) { console.warn('replied更新失敗', e); });
+}
+function markRepliedMulti(targets) {
+  if (!targets || !targets.length) return;
+  var updates = {};
+  targets.forEach(function (t) { updates[t.date + '/' + t.id + '/replied'] = true; });
+  slotsRootRef().update(updates).catch(function (e) { console.warn('replied一括更新失敗', e); });
+}
+// 対応可否の判断とお客様への送信は分離する（判断は夜でもOK、送信は営業時間内に連絡ボタンで手動）。
+function markPermit() {
+  if (!currentModalPath) return;
+  var p = currentModalPath.split('/');
+  setSlotStatus(p[0], p[1], '許可', function () { closeModal(); });
+}
+function markDecline() {
+  if (!currentModalPath) return;
+  if (!confirm('対応不可にしますか？（一覧には残りますが「対応不可」として表示されます）')) return;
+  var p = currentModalPath.split('/');
+  setSlotStatus(p[0], p[1], '断り', function () { closeModal(); });
+}
+function resetToKari() {
+  if (!currentModalPath) return;
+  var p = currentModalPath.split('/');
+  setSlotStatus(p[0], p[1], '仮');
+  closeModal();
+}
+// 候補日を1件だけ削除（同じ案件の他の候補日は残す）
+function deleteCandidate(date, id) {
+  if (!confirm(date + ' のこの候補を削除しますか？（他の候補日は残ります）')) return;
+  slotsRootRef().child(date + '/' + id).remove()
+    .then(closeModal)
+    .catch(function (e) { alert('削除できませんでした：' + e.message); });
+}
+// 同じ案件(candidate_group)の候補日をすべて削除（申込み側の「この案件ごとキャンセル」用）
+function cancelGroup(groupId) {
+  if (!groupId) return;
+  if (!confirm('この案件の候補日をすべて削除しますか？（元に戻せません）')) return;
+  var updates = {};
+  Object.keys(allKariSlotsData).forEach(function (d) {
+    Object.keys(allKariSlotsData[d] || {}).forEach(function (mid) {
+      if (allKariSlotsData[d][mid].candidate_group === groupId) updates[d + '/' + mid] = null;
+    });
+  });
+  slotsRootRef().update(updates).then(closeModal).catch(function (e) { alert('削除できませんでした：' + e.message); });
+}
+
+function moveCurrentSlot() {
+  if (!currentModalPath || !currentModalRecord) return;
+  var newDate = document.getElementById('mMoveDate').value;
+  var newTime = document.getElementById('mMoveTime').value;
+  var msgBox = document.getElementById('mMoveMsg');
+  msgBox.style.color = '#c0392b';
+  if (!newDate || !newTime) { msgBox.textContent = '日付と時間を入力してください'; return; }
+  var oldDate = currentModalRecord.date;
+  var oldStart = currentModalRecord.e.start || '';
+  if (newDate === oldDate && newTime === oldStart) { msgBox.textContent = '日時が変更されていません'; return; }
+
+  // 同時刻の予定（下見・個人予定・他の仮予約）があれば移動不可。自分自身は比較対象から除外。
+  var selfId = currentModalPath.split('/')[1];
+  var conf = getDayConflicts(newDate, newTime, selfId);
+  if (conf.exact.length) {
+    msgBox.style.color = '#c0392b';
+    msgBox.innerHTML = '入力できません。既に同じ日時の予定があります：<br>'
+      + conf.exact.map(function (it) { return '・' + escapeHtml(conflictItemLabel(it)); }).join('<br>');
+    return;
+  }
+
+  var payload = Object.assign({}, currentModalRecord.e, { start: newTime });
+  var newId = slotsRootRef().push().key;
+  var updates = {};
+  updates[currentModalPath] = null;
+  updates[newDate + '/' + newId] = payload;
+  msgBox.style.color = 'var(--muted)';
+  msgBox.textContent = '変更中...';
+  slotsRootRef().update(updates).then(function () {
+    attachDayListener(newDate);
+    document.getElementById('viewDate').value = newDate;
+    if (conf.nearby.length) {
+      // 前後1.2時間以内に予定あり：気付き表示のためモーダルは閉じずに一覧＋ジャンプリンクを出す
+      msgBox.style.color = 'var(--kari)';
+      msgBox.innerHTML = '✔ 変更しました。⚠ 前後1.2時間以内に予定があります：<br>'
+        + conf.nearby.map(function (it) { return '・' + escapeHtml(conflictItemLabel(it)); }).join('<br>')
+        + '<br><span onclick="jumpToDate(\'' + newDate + '\')" style="color:var(--accent);text-decoration:underline;cursor:pointer;">→ ' + newDate + ' の予定一覧を見る</span>';
+    } else {
+      closeModal();
+    }
+  }).catch(function (e) {
+    msgBox.style.color = '#c0392b';
+    msgBox.textContent = '変更できませんでした：' + e.message;
+  });
+}
+
+function openPersonalInfoModal(item) {
+  currentModalPath = null;
+  document.getElementById('mTitle').textContent = item.date + ' の個人予定';
+  document.getElementById('modalRows').innerHTML = rowsHtml([
+    { label: '時間', value: item.time || '（未設定）' },
+    { label: 'タイトル', value: item.title || '' }
+  ]);
+  document.getElementById('mDelBtn').style.display = 'none';
+  document.getElementById('mPermitBtn').style.display = 'none';
+  document.getElementById('mDeclineBtn').style.display = 'none';
+  document.getElementById('mResetBtn').style.display = 'none';
+  document.getElementById('overlay').classList.add('show');
+}
+
+// 案件（下見・下見予定）は正規の案件モーダル(shared-modal.js)をそのまま使う。
+// ただし書き込み権限が無いユーザー（kari権限、または対象者=自分以外のスタッフ）が
+// 開いた場合は、保存が静かに失敗して混乱するのを防ぐため、入力欄を読み取り専用にする。
+function canEditTarget() {
+  return isAdmin || (myUserKey && myUserKey === targetUserKey);
+}
+function openRealCaseModal(item) {
+  var fakeScopedDb = {
+    ref: function (path) {
+      return (path === undefined || path === '')
+        ? rawDb.ref('users/' + targetUserKey)
+        : rawDb.ref('users/' + targetUserKey + '/' + path);
+    }
+  };
+  var globalHeaders = window.__kariGlobalHeaders || [];
+  window.openCaseModal(item.caseKey, item.obj, globalHeaders, targetTasks, null, fakeScopedDb, function () {
+    renderMonthCalendar(); renderDayAgenda();
+  });
+  var readonly = !canEditTarget();
+  document.getElementById('readonly-note').style.display = readonly ? 'block' : 'none';
+  if (readonly) {
+    setTimeout(function () {
+      var body = document.getElementById('modal-body');
+      if (!body) return;
+      body.querySelectorAll('input, textarea, select, button').forEach(function (el) {
+        el.disabled = true;
+        el.style.pointerEvents = 'none';
+        el.style.opacity = '0.6';
+      });
+      body.querySelectorAll('.kanban-step').forEach(function (el) {
+        el.style.pointerEvents = 'none';
+        el.style.opacity = '0.6';
+      });
+    }, 0);
+  }
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('show');
+  currentModalPath = null;
+}
+function deleteCurrentSlot() {
+  if (!currentModalPath) return;
+  if (!confirm('この仮予約を削除しますか？')) return;
+  slotsRootRef().child(currentModalPath).remove()
+    .then(closeModal)
+    .catch(function (e) { alert('削除できませんでした：' + e.message); });
+}
+// ステータスに応じて件名・本文を出し分ける（社内向けなので簡潔に。単発候補のみ許可/断り時に自動起動される）
+function kariMailParts(date, e) {
+  var status = e.status || '仮';
+  var tantou = e.tantou || '';
+  var caseName = e.case_name || '';
+  var time = e.start || '';
+  var dShort = fmtDateShort(date);
+  if (status === '断り') {
+    return {
+      subject: '【現調日程】' + caseName + ' 対応不可',
+      body: tantou + ' 様\n\n' + caseName + '\n✕対応不可：' + dShort + ' ' + time + '\n他日程をご検討ください。\n\nよろしくお願いします。'
+    };
+  }
+  if (status === '許可' || status === '確定') {
+    return {
+      subject: '【現調日程】' + caseName + ' 対応可',
+      body: tantou + ' 様\n\n' + caseName + '\n○対応可：' + dShort + ' ' + time + '\n\nよろしくお願いします。'
+    };
+  }
+  return {
+    subject: '【現調日程】' + caseName,
+    body: tantou + ' 様\n\n' + caseName + '\n' + dShort + ' ' + time + '\n仮予約を受け付けました。\n\nよろしくお願いします。'
+  };
+}
+function buildMailto(date, e) {
+  var parts = kariMailParts(date, e);
+  return 'mailto:' + encodeURIComponent(e.email) + '?subject=' + encodeURIComponent(parts.subject) + '&body=' + encodeURIComponent(parts.body);
+}
+function buildSms(date, e) {
+  var status = e.status || '仮';
+  var tantou = e.tantou || '', caseName = e.case_name || '', time = e.start || '';
+  var dShort = fmtDateShort(date);
+  var text;
+  if (status === '断り') {
+    text = tantou + '様　' + caseName + '　✕対応不可：' + dShort + ' ' + time + '　他日程をご検討ください。';
+  } else if (status === '許可' || status === '確定') {
+    text = tantou + '様　' + caseName + '　○対応可：' + dShort + ' ' + time;
+  } else {
+    text = tantou + '様　' + caseName + '　' + dShort + ' ' + time + '　仮予約を受け付けました。';
+  }
+  return 'sms:' + encodeURIComponent(e.tel) + '?body=' + encodeURIComponent(text);
+}
+// 候補日が複数ある案件は、1件ずつ許可/断りするたびにメールを送ると何通も届いてしまうため、
+// 候補一覧の「まとめて連絡」ボタンから、許可/断りが決まっている分をまとめて1通で送る。
+// buildGroupReplyParts()が文面組み立て（コピー機能とも共用）、sendGroupReply()がmailto/sms起動。
+function buildGroupReplyParts(groupId) {
+  var members = [];
+  Object.keys(allKariSlotsData).forEach(function (d) {
+    Object.keys(allKariSlotsData[d] || {}).forEach(function (mid) {
+      var m = allKariSlotsData[d][mid];
+      if (m.candidate_group === groupId) members.push({ date: d, id: mid, e: m });
+    });
+  });
+  if (!members.length) return null;
+  members.sort(function (a, b) { return (a.date + (a.e.start || '')).localeCompare(b.date + (b.e.start || '')); });
+  var ok = members.filter(function (m) { return m.e.status === '許可' || m.e.status === '確定'; });
+  var ng = members.filter(function (m) { return m.e.status === '断り'; });
+  if (ok.length === 0 && ng.length === 0) return null;
+  var caseName = members[0].e.case_name || '';
+  var tantou = members[0].e.tantou || '';
+  var email = '', tel = '';
+  members.forEach(function (m) { if (!email && m.e.email) email = m.e.email; if (!tel && m.e.tel) tel = m.e.tel; });
+  function fmtList(list) { return list.map(function (m) { return fmtDateShort(m.date) + ' ' + (m.e.start || ''); }).join('、'); }
+  var lines = [tantou + ' 様', '', caseName + 'の日程について', ''];
+  if (ok.length) lines.push('○対応可：' + fmtList(ok));
+  if (ng.length) lines.push('✕対応不可：' + fmtList(ng));
+  lines.push('', 'よろしくお願いします。');
+  var smsText = tantou + '様　' + caseName + (ok.length ? '　対応可：' + fmtList(ok) : '') + (ng.length ? '／対応不可：' + fmtList(ng) : '');
+  return { subject: '【現調日程】' + caseName + ' 回答', body: lines.join('\n'), smsText: smsText, email: email, tel: tel, replyTargets: ok.concat(ng) };
+}
+function sendGroupReply(groupId, mode) {
+  if (!groupId) return;
+  var parts = buildGroupReplyParts(groupId);
+  if (!parts) { alert('まだ対応可否が決まっていません'); return; }
+  if (mode === 'sms') {
+    if (!parts.tel) { alert('電話番号が登録されていません'); return; }
+    guardSendTime(function () { location.href = 'sms:' + encodeURIComponent(parts.tel) + '?body=' + encodeURIComponent(parts.smsText); markRepliedMulti(parts.replyTargets); });
+  } else {
+    if (!parts.email) { alert('メールアドレスが登録されていません'); return; }
+    guardSendTime(function () { location.href = 'mailto:' + encodeURIComponent(parts.email) + '?subject=' + encodeURIComponent(parts.subject) + '&body=' + encodeURIComponent(parts.body); markRepliedMulti(parts.replyTargets); });
+  }
+}
+
+// ============ 新規予約（重複チェック付きトランザクション） ============
+function submitReservation() {
+  var caseName = document.getElementById('fCaseName').value.trim();
+  var tantou = document.getElementById('fTantou').value.trim();
+  var area = document.getElementById('fArea').value.trim();
+  var email = document.getElementById('fEmail').value.trim();
+  var tel = document.getElementById('fTel').value.trim();
+  var memo = document.getElementById('fMemo').value.trim();
+  var fileInput = document.getElementById('fAttachment');
+  var file = fileInput.files && fileInput.files[0];
+  var msg = document.getElementById('formMsg');
+  var attachMsg = document.getElementById('attachMsg');
+  var btn = document.getElementById('submitBtn');
+
+  msg.className = ''; msg.textContent = '';
+  attachMsg.textContent = '';
+
+  var rowEls = document.querySelectorAll('#dateRows .date-row');
+  var candidates = [];
+  var seen = {};
+  for (var i = 0; i < rowEls.length; i++) {
+    var d = rowEls[i].querySelector('.cDate').value;
+    var t = rowEls[i].querySelector('.cTime').value;
+    if (!d || !t) { msg.className = 'err'; msg.textContent = '候補日はすべて日付・時間を入力してください'; return; }
+    var dk = d + ' ' + t;
+    if (seen[dk]) { msg.className = 'err'; msg.textContent = '同じ日付・時間の候補が重複しています'; return; }
+    seen[dk] = true;
+    candidates.push({ date: d, time: t });
+  }
+  if (!tantou) { msg.className = 'err'; msg.textContent = '担当者を入力してください'; return; }
+  if (!email && !tel) { msg.className = 'err'; msg.textContent = 'メールアドレスか電話番号のどちらかを入力してください'; return; }
+  if (file && file.size > 15 * 1024 * 1024) { msg.className = 'err'; msg.textContent = '添付ファイルは15MB以内にしてください'; return; }
+
+  // 同時刻の予定（下見・個人予定・他の仮予約）が既にある候補は、この時点で弾いて入力不可にする。
+  // 前後72分（1.2時間）以内に予定がある候補は、登録自体は続行しつつ後で警告メッセージを出す。
+  var blockedCandidates = [];
+  var okCandidates = [];
+  var nearbyByDate = {}; // date -> [items]（同じ日はまとめて1つのジャンプリンクにする）
+  candidates.forEach(function (c) {
+    var conf = getDayConflicts(c.date, c.time, null);
+    if (conf.exact.length) {
+      blockedCandidates.push({ date: c.date, time: c.time, items: conf.exact });
+    } else {
+      okCandidates.push(c);
+      if (conf.nearby.length) {
+        if (!nearbyByDate[c.date]) nearbyByDate[c.date] = [];
+        nearbyByDate[c.date] = nearbyByDate[c.date].concat(conf.nearby);
+      }
+    }
+  });
+  if (okCandidates.length === 0) {
+    msg.className = 'err';
+    msg.innerHTML = '入力できません。すべての候補日時が既存の予定と重複しています：<br>'
+      + blockedCandidates.map(function (b) {
+          return b.date + ' ' + b.time + '（' + b.items.map(conflictItemLabel).join('、') + '）';
+        }).join('<br>');
+    return;
+  }
+
+  btn.disabled = true;
+  var groupId = okCandidates.length > 1 ? rawDb.ref().push().key : null;
+  var uploadId = groupId || rawDb.ref().push().key;
+
+  var uploadPromise = Promise.resolve({ url: '', name: '' });
+  if (file) {
+    attachMsg.textContent = 'ファイルをアップロード中...';
+    var storagePath = 'users/' + targetUserKey + '/kari_attachments/' + uploadId + '_' + file.name;
+    var uploadTask = rawStorage.ref(storagePath).put(file);
+    uploadPromise = uploadTask.then(function (snap) {
+      return snap.ref.getDownloadURL();
+    }).then(function (url) {
+      attachMsg.textContent = '';
+      return { url: url, name: file.name };
+    });
+  }
+
+  uploadPromise.then(function (attach) {
+    var promises = okCandidates.map(function (c) {
+      var newId = rawDb.ref().push().key;
+      return slotsRef(c.date).transaction(function (current) {
+        current = current || {};
+        for (var key in current) {
+          var e = current[key];
+          // 断り済みの枠は「空いている」とみなし、重複判定から除外する
+          if (e.status === '断り') continue;
+          if (e.start === c.time) {
+            return; // undefinedを返す＝トランザクション中止（同時刻の重複あり）
+          }
+        }
+        var record = {
+          case_name: caseName,
+          start: c.time,
+          tantou: tantou,
+          area: area,
+          email: email,
+          tel: tel,
+          memo: memo,
+          attachment_url: attach.url,
+          attachment_name: attach.name,
+          status: '仮',
+          ownerUid: currentUid,
+          created_at: Date.now()
+        };
+        if (groupId) record.candidate_group = groupId;
+        current[newId] = record;
+        return current;
+      }).then(function (result) {
+        return { date: c.date, time: c.time, committed: result.committed };
+      });
+    });
+    return Promise.all(promises);
+  }).then(function (results) {
+    btn.disabled = false;
+    var failedTx = results.filter(function (r) { return !r.committed; });
+    var okCount = results.length - failedTx.length;
+
+    var lines = [];
+    if (okCount > 0) {
+      lines.push(escapeHtml(results.length > 1 ? (okCount + '件の候補日で仮予約を登録しました。') : '仮予約を登録しました。'));
+    }
+    if (failedTx.length > 0) {
+      lines.push(escapeHtml(failedTx.map(function (f) { return f.date + ' ' + f.time; }).join('、') + ' は登録時点で既に埋まっていたため登録できませんでした。'));
+    }
+    if (blockedCandidates.length > 0) {
+      lines.push(escapeHtml('入力不可（重複のため未登録）：' + blockedCandidates.map(function (b) {
+        return b.date + ' ' + b.time + '（' + b.items.map(conflictItemLabel).join('、') + '）';
+      }).join('、')));
+    }
+    var nearbyDates = Object.keys(nearbyByDate);
+    if (nearbyDates.length > 0) {
+      nearbyDates.forEach(function (d) {
+        lines.push('⚠ ' + escapeHtml(d + ' の前後1.2時間以内に予定あり：' + nearbyByDate[d].map(conflictItemLabel).join('、'))
+          + ' <span onclick="jumpToDate(\'' + d + '\')" style="color:var(--accent);text-decoration:underline;cursor:pointer;">→ 予定一覧を見る</span>');
+      });
+    }
+    var allOk = (okCount > 0 && failedTx.length === 0 && blockedCandidates.length === 0);
+    msg.className = allOk ? 'ok' : 'err';
+    msg.innerHTML = lines.join('<br>');
+    if (okCount > 0) {
+      // 登録した最初の候補日をカレンダー側に表示する（登録後すぐ表で確認できるように）
+      var firstOk = results.filter(function (r) { return r.committed; }).map(function (r) { return r.date; }).sort()[0];
+      if (firstOk) { document.getElementById('viewDate').value = firstOk; attachDayListener(firstOk); }
+      // 警告（前後1.2時間）が無ければ、少しだけ結果を見せてからモーダルを閉じる
+      if (allOk && nearbyDates.length === 0) setTimeout(closeCreateModal, 900);
+    }
+
+    if (okCount > 0) saveContact(tantou, email, tel);
+    document.getElementById('fCaseName').value = '';
+    document.getElementById('fArea').value = '';
+    document.getElementById('fEmail').value = '';
+    document.getElementById('fTel').value = '';
+    document.getElementById('fMemo').value = '';
+    fileInput.value = '';
+    resetDateRows();
+  }).catch(function (error) {
+    btn.disabled = false;
+    attachMsg.textContent = '';
+    msg.className = 'err'; msg.textContent = '通信エラー：' + error.message;
+  });
+}
+</script>
+</body>
+</html>
