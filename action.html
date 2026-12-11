@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-08-001 -->
+<!-- VERSION: 2026-12-12-001 -->
+<!-- 【2026-12-12 v001】ホーム画面追加用のアイコン(action-icon.png)とアプリ名を指定。iPadのホーム画面から直接このページを開けるように。機能の変更なし -->
 <!-- 【2026-12-08 v001】左列の「下見予定」と「仮予約」を1つの「行動（時間順）」欄に統合。時刻の早い順に混ぜて表示し、仮予約が一番下に埋もれて見落とすのを防止。時間未定のものは末尾（下見は順番順）。チェック済みも位置は動かさず薄く表示。チェックの保存先は従来のまま -->
 <!-- 【2026-12-05 v001】画面上部と下部のバージョン表示を、ファイル先頭のVERSIONと同じ値に更新(12/4の変更で画面側の表示が更新されておらず、GitHub Pagesの反映遅れと見分けられなかったため)。機能の変更なし -->
 <!-- 【2026-12-04 v002】リフォーム下見日時の欄は「SF下見日もアプリ下見予定日も両方空」の案件だけに限定(日付が入っていれば時間が空でも決定済みとして対象外) -->
@@ -16,6 +17,9 @@
 <head>
 <meta charset="UTF-8">
 <title>アクション</title>
+<link rel="apple-touch-icon" href="action-icon.png">
+<link rel="icon" type="image/png" href="action-icon.png">
+<meta name="apple-mobile-web-app-title" content="アクション">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -134,7 +138,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 
 <div class="header">
   <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-08-001</span></h2>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-12-001</span></h2>
   <a class="hdr-link" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
@@ -827,7 +831,7 @@ function render(){
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-08-001</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-12-001</div>';
 }
 
 
