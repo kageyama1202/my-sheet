@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<!-- VERSION: 2026-12-12 / genba-upload v1 (現場で落としたファイルを、案件を選んで直接Firebaseへ。PDFの欠け検査・送信後のサイズ照合・自動やり直し付き) -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📥 現場ファイル投入</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="user-scope.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,'Hiragino Sans',sans-serif;background:#f0f2f5;margin:0;padding:12px;color:#222;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:19px;margin:0 0 4px}
+#ver{font-size:11px;font-weight:normal;color:#888;margin-left:6px}
+.sub{font-size:12px;color:#666;margin-bottom:10px;line-height:1.6}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:12px;margin-bottom:12px}
+.step{font-size:13px;font-weight:bold;color:#1565c0;margin-bottom:8px}
+#q{width:100%;padding:12px;font-size:17px;border:1px solid #bbb;border-radius:8px}
+#list{max-height:300px;overflow:auto;margin-top:8px;-webkit-overflow-scrolling:touch}
+.item{padding:10px 8px;border-bottom:1px solid #eee;font-size:14px;line-height:1.4}
+.item:active{background:#e3f2fd}
+.item .d{font-size:11px;color:#777}
+.item .today{color:#c62828;font-weight:bold}
+#sel{display:none;background:#e8f5e9;border:2px solid #43a047;border-radius:8px;padding:10px;font-size:15px;font-weight:bold}
+#sel .c{font-size:12px;font-weight:normal;color:#2e7d32;margin-top:4px}
+.btn{display:block;width:100%;padding:16px;border-radius:10px;border:none;font-size:17px;font-weight:bold;color:#fff;cursor:pointer;margin:8px 0}
+.b1{background:#1565c0}.b3{background:#2e7d32}.b4{background:#ef6c00}.b5{background:#607d8b}
+.btn:disabled{opacity:.35}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:7px 4px;border-bottom:1px solid #eee;vertical-align:top;word-break:break-all}
+.ok{color:#2e7d32;font-weight:bold}.ng{color:#c62828;font-weight:bold}.wn{color:#ef6c00;font-weight:bold}
+#bar{height:10px;background:#e0e0e0;border-radius:5px;overflow:hidden;margin-top:8px;display:none}
+#bar>div{height:100%;width:0;background:#43a047}
+#msg{font-size:13px;color:#555;margin-top:6px;line-height:1.5}
+.small{font-size:11px;color:#888}
+a{color:#1565c0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📥 現場ファイル投入<span id="ver">v1 / 2026-12-12</span></h1>
+  <div class="sub">現場で落としたPDF・写真などを、案件を選んで直接Firebase(案件の📎添付)に入れます。入れたPDFは案件モーダルの「📝 ノート」で開けます。</div>
+
+  <div class="card">
+    <div class="step">① 案件を選ぶ</div>
+    <div id="sel"></div>
+    <input id="q" type="search" placeholder="手配No・お客様名・住所で検索" autocomplete="off">
+    <div id="list"></div>
+    <div id="msg">案件データを読み込み中…</div>
+  </div>
+
+  <div class="card">
+    <div class="step">② ファイルを選ぶ</div>
+    <button class="btn b1" id="bPick" disabled>📄 ファイルを選ぶ(ファイルAppから)</button>
+    <input type="file" id="inFiles" multiple hidden>
+    <table id="tbl"><tbody></tbody></table>
+  </div>
+
+  <div class="card">
+    <div class="step">③ 入れる</div>
+    <button class="btn b3" id="bUp" disabled>⬆ Firebaseに入れる</button>
+    <button class="btn b4" id="bForce" style="display:none">⚠ 欠けている疑いのものも入れる</button>
+    <button class="btn b4" id="bRetry" style="display:none">🔁 失敗したものをやり直す</button>
+    <div id="bar"><div></div></div>
+    <div id="upmsg" class="small" style="margin-top:6px"></div>
+    <button class="btn b5" id="bNext" style="display:none">別の案件に続ける</button>
+  </div>
+  <div class="small"><a href="files.html">保存庫</a> ・ <a href="index.html">ホーム</a></div>
+</div>
+
+<script>
+var firebaseConfig={apiKey:"AIzaSyDznSykpSebsejNdQtpOgfORuzZSoW3_fs",authDomain:"project-6745138395263517914.firebaseapp.com",databaseURL:"https://project-6745138395263517914-default-rtdb.firebaseio.com",projectId:"project-6745138395263517914",storageBucket:"project-6745138395263517914.firebasestorage.app",messagingSenderId:"1054295910908",appId:"1:1054295910908:web:4072df05bd90bbdc896a79"};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+var database=scopedDatabase(firebase.database());
+var storage=firebase.storage();
+var $=function(id){return document.getElementById(id);};
+var tasks=[];      // {key,id,label,addr,date,time,done,sortv}
+var sel=null;      // 選択中の案件
+var rows=[];       // {file,state,msg,suspect}
+
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function norm(s){return String(s||'').toLowerCase().replace(/[\s　_\-]+/g,'');}
+function pad(n){return (n<10?'0':'')+n;}
+function dayNum(s){ // 下見日の文字列 → yyyymmdd (読めなければ0)
+  var m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m?(+m[1])*10000+(+m[2])*100+(+m[3]):0;
+}
+var now=new Date();
+var TODAY=now.getFullYear()*10000+(now.getMonth()+1)*100+now.getDate();
+
+// ---------- 案件読み込み ----------
+database.ref('app_tasks').once('value').then(function(snap){
+  var v=snap.val()||{};
+  Object.keys(v).forEach(function(k){
+    var c=v[k]&&v[k].csvData; if(!c)return;
+    var d=dayNum(c[12]);
+    var done=/完了/.test(String(c[1]||''));
+    // 並び: 今日の下見 → これから → 過去 → 日付なし。完了は後ろ
+    var sortv;
+    if(d===TODAY)sortv=0; else if(d>TODAY)sortv=1000000+(d-TODAY); else if(d>0)sortv=5000000+(TODAY-d); else sortv=9000000;
+    if(done)sortv+=20000000;
+    tasks.push({key:k,id:String(c[0]==null?'':c[0]).trim(),label:String(c[4]||'').trim(),addr:String(c[11]||'').trim(),
+      date:String(c[12]||'').trim(),time:String(c[13]||'').trim(),done:done,d:d,sortv:sortv,
+      hay:norm([c[0],c[4],c[11]].join(' '))});
+  });
+  tasks.sort(function(a,b){return a.sortv-b.sortv;});
+  $('msg').textContent='案件 '+tasks.length+' 件。今日・これからの下見が上に出ます。';
+  renderList();
+}).catch(function(e){
+  $('msg').textContent='⚠ 案件データを読めません: '+e.message+'(ログインし直してください)';
+});
+
+function renderList(){
+  var q=norm($('q').value);
+  var list=tasks.filter(function(t){return !q||t.hay.indexOf(q)>=0;}).slice(0,40);
+  var h='';
+  list.forEach(function(t){
+    var dl=t.d?(t.d===TODAY?'<span class="today">今日 '+esc(t.time)+'</span>':esc(t.date+' '+t.time)):'下見日なし';
+    h+='<div class="item" data-k="'+esc(t.key)+'">'+esc(t.label||'(名前なし)')+'<div class="d">No.'+esc(t.id)+' ／ '+dl+(t.done?' ／ 完了':'')+'<br>'+esc(t.addr)+'</div></div>';
+  });
+  $('list').innerHTML=h||'<div class="item">該当なし</div>';
+}
+$('q').oninput=renderList;
+$('list').onclick=function(e){
+  var el=e.target; while(el&&el!==this&&!el.getAttribute('data-k'))el=el.parentNode;
+  if(!el||el===this)return;
+  var k=el.getAttribute('data-k');
+  sel=tasks.filter(function(t){return t.key===k;})[0]||null;
+  if(!sel)return;
+  $('sel').style.display='block';
+  $('sel').innerHTML='✅ '+esc(sel.label)+'<div class="c">No.'+esc(sel.id)+' ／ '+esc(sel.addr)+'</div>';
+  $('bPick').disabled=false;
+  refreshButtons();
+};
+
+// ---------- ファイル選択と検査 ----------
+$('bPick').onclick=function(){$('inFiles').click();};
+$('inFiles').onchange=function(e){
+  var fs=Array.prototype.slice.call(e.target.files);
+  e.target.value='';
+  fs.forEach(function(f){rows.push({file:f,state:'check',msg:'検査中…',suspect:false});});
+  render();
+  fs.forEach(function(f){
+    var r=rows.filter(function(x){return x.file===f;})[0];
+    inspect(f).then(function(res){
+      r.state=res.ok?'wait':'bad';r.suspect=!res.ok;r.msg=res.msg;render();
+    });
+  });
+};
+function readSlice(blob){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();fr.onload=function(){res(new Uint8Array(fr.result));};fr.onerror=function(){rej(fr.error);};
+    fr.readAsArrayBuffer(blob);
+  });
+}
+function bytesToStr(u){var s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return s;}
+// 0バイト・PDFの先頭/末尾・zipの先頭を確認。「落ちてきていない」ファイルをここで止める
+function inspect(f){
+  if(!f.size)return Promise.resolve({ok:false,msg:'サイズ0(落ちていません)'});
+  var isPdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf';
+  var isZip=/\.zip$/i.test(f.name);
+  if(!isPdf&&!isZip)return Promise.resolve({ok:true,msg:fmt(f.size)});
+  var head=readSlice(f.slice(0,8));
+  var tail=readSlice(f.slice(Math.max(0,f.size-2048)));
+  return Promise.all([head,tail]).then(function(a){
+    var h=bytesToStr(a[0]),t=bytesToStr(a[1]);
+    if(isPdf){
+      if(h.indexOf('%PDF')!==0)return {ok:false,msg:'PDFではない/壊れています'};
+      if(t.indexOf('%%EOF')<0)return {ok:false,msg:'途中で切れている疑い(末尾なし) '+fmt(f.size)};
+    }
+    if(isZip&&h.indexOf('PK')!==0)return {ok:false,msg:'zipではない/壊れています'};
+    return {ok:true,msg:'✓ '+fmt(f.size)};
+  }).catch(function(){return {ok:true,msg:'(検査できず) '+fmt(f.size)};});
+}
+function fmt(n){return n>1048576?(n/1048576).toFixed(1)+'MB':Math.ceil(n/1024)+'KB';}
+
+function render(){
+  var h='';
+  rows.forEach(function(r,i){
+    var st=r.state==='done'?'<span class="ok">✅ 入りました</span>':r.state==='err'?'<span class="ng">❌ '+esc(r.msg)+'</span>':r.state==='up'?'⏳ 送信中':
+      r.state==='bad'?'<span class="wn">⚠ '+esc(r.msg)+'</span>':r.state==='check'?'検査中…':'<span class="ok">待機</span> '+esc(r.msg);
+    h+='<tr><td>'+esc(r.file.name)+'</td><td style="width:42%">'+st+'</td></tr>';
+  });
+  $('tbl').querySelector('tbody').innerHTML=h;
+  refreshButtons();
+}
+function busy(){return rows.some(function(r){return r.state==='up'||r.state==='check';});}
+function refreshButtons(){
+  var can=!!sel&&!busy();
+  var wait=rows.filter(function(r){return r.state==='wait';}).length;
+  var bad=rows.filter(function(r){return r.state==='bad';}).length;
+  var err=rows.filter(function(r){return r.state==='err';}).length;
+  $('bUp').disabled=!(can&&wait>0);
+  $('bForce').style.display=(bad>0)?'block':'none';
+  $('bForce').disabled=!can;
+  $('bRetry').style.display=(err>0)?'block':'none';
+  $('bRetry').disabled=!can;
+  var allDone=rows.length&&rows.every(function(r){return r.state==='done';});
+  $('bNext').style.display=allDone?'block':'none';
+}
+
+// ---------- 送信(送信後にFirebase側のサイズを照合) ----------
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function putVerified(r,n){
+  var path='users/'+getUserKey()+'/case_files/'+sel.key+'/'+Date.now()+'_'+r.file.name;
+  var ref=storage.ref(path);
+  return ref.put(r.file).then(function(){return ref.getMetadata();}).then(function(md){
+    if(Number(md.size)!==r.file.size)throw new Error('サイズ不一致('+md.size+'/'+r.file.size+')');
+    return true;
+  }).catch(function(e){
+    if(n>=3)throw e;
+    $('upmsg').textContent='⚠ 失敗したのでやり直します('+(n+1)+'/3) '+r.file.name;
+    return sleep(2000*(n+1)).then(function(){return putVerified(r,n+1);});
+  });
+}
+function run(list){
+  if(!sel||!list.length)return;
+  var i=0;
+  $('bar').style.display='block';
+  list.forEach(function(r){r.state='up';});render();
+  function next(){
+    if(i>=list.length){
+      $('bar').firstChild.style.width='100%';
+      var ok=list.filter(function(r){return r.state==='done';}).length;
+      $('upmsg').textContent=(ok===list.length?'✅ ':'⚠ ')+ok+' / '+list.length+' 件 入りました'+(ok<list.length?'(失敗は「やり直す」を押してください)':'');
+      render();return;
+    }
+    var r=list[i];
+    $('bar').firstChild.style.width=Math.round(i/list.length*100)+'%';
+    $('upmsg').textContent='⏳ '+(i+1)+' / '+list.length+'  '+r.file.name;
+    putVerified(r,0).then(function(){r.state='done';r.msg='';})
+      .catch(function(e){r.state='err';r.msg=(e&&e.message)||'失敗';})
+      .then(function(){i++;render();next();});
+  }
+  next();
+}
+$('bUp').onclick=function(){run(rows.filter(function(r){return r.state==='wait';}));};
+$('bForce').onclick=function(){
+  if(!confirm('欠けている疑いのファイルを入れます。後で開けないかもしれません。入れますか?'))return;
+  run(rows.filter(function(r){return r.state==='wait'||r.state==='bad';}));
+};
+$('bRetry').onclick=function(){run(rows.filter(function(r){return r.state==='err';}));};
+$('bNext').onclick=function(){
+  rows=[];sel=null;$('sel').style.display='none';$('bPick').disabled=true;
+  $('bar').style.display='none';$('upmsg').textContent='';$('q').value='';renderList();render();
+  window.scrollTo(0,0);
+};
+// 送信中に画面を閉じそうなときの注意
+window.addEventListener('beforeunload',function(e){if(busy()){e.preventDefault();e.returnValue='';}});
+</script>
+</body>
+</html>
