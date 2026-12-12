@@ -1,9 +1,9 @@
-<!-- VERSION: 2026-12-13 v2 (Macの実フォルダを読んで台帳を埋めた版。「要確認」が残る行は下の6を参照) -->
+<!-- VERSION: 2026-12-13 v3 (mail-collect は使っていないと確認。「要確認」が残る行は下の6を参照) -->
 
 # 現場システム 復旧説明書 (SYSTEM.md)
 
 **この1枚だけ読めば、Mac買い替え・故障・緊急時に「何がどこで動いていて、どう戻すか」が分かる状態を保つ。**
-最終更新: 2026-12-13 (v2)
+最終更新: 2026-12-13 (v3)
 
 ---
 
@@ -60,7 +60,7 @@
 | SF更新チェック (`check-updates.js`) | 更新を検知し「更新あり」を出す。`box-seen.json` と比べる | **B** | `~/fb-upload` | `run.sh` の末尾で実行される。失敗してもPDF送信には影響しない | 同上 |
 | **朝のやつ `/asa` ほか**(Claudeのスキル `asa`, `takara-sync`, `genba-dl`) | 朝の取得・照合を一括で実行する指示書 | **B** | **Macの `~/.claude/skills/`(GitHubに無い)** | スキルのフォルダを復元して再読み込み | **`~/.claude/skills/` の3フォルダを新しいMacへコピー** |
 | SF入力スキル (下見日時入力ほか) | SFへ下見日・時間を入力するClaudeのスキル | Claude側 | アカウントに保存 | スキルの有効化を確認 | 不要。SFへのログインだけ必要 |
-| mail-collect | Gmail・iMessage・連絡先の書き出しとFirebase送信(Python) | **B** | Macの `~/mail-collect` | **要確認: 今も使っているか。** 最後の書き出し(gmail_export.csv)は2026年6月頃。メール取り込みはCloud Functions側に移っている | 使っているならフォルダを移し、Gmail認証を再発行(`reissue_gmail_token.py`)。**iMessage読み取りはMac専用** |
+| ~~mail-collect~~ **(使っていない: 2026-12-13確認)** | 旧: Gmail・iMessage・連絡先の書き出しとFirebase送信。メール取り込みはCloud Functions(mailPollGmail)に移行済み | B | Macの `~/mail-collect` | 対象外 | **引っ越し不要。** 中に認証ファイル(`credentials.json`、`token.json`)があるので、移さず、Gmailのアプリ連携を取り消して削除するのが安全 |
 
 ### 2-3. 現場で使うツール
 
@@ -88,7 +88,7 @@
 
 買い替える **前** に:
 1. このファイルを最新にする。
-2. 次のフォルダをまとめて新しいMacへ移す(Time Machine や外付けでよい): `~/firebase-cal-sync` `~/fb-upload` `~/genba_tools` `~/現場元データ` `~/mail-collect` `~/chiban_navi` `~/Documents/GenbaCamera` `~/.claude/skills` と、デスクトップの `sf-report-probe`。
+2. 次のフォルダをまとめて新しいMacへ移す(Time Machine や外付けでよい): `~/firebase-cal-sync` `~/fb-upload` `~/genba_tools` `~/現場元データ` `~/chiban_navi` `~/Documents/GenbaCamera` `~/.claude/skills` と、デスクトップの `sf-report-probe`。
 3. MyClip4 の定型文・履歴を控える。
 4. 秘密ファイルは、コピーするか再発行するかを決める(3-3)。
 
@@ -112,7 +112,6 @@
 |---|---|---|
 | `service-account.json` | `~/firebase-cal-sync/functions` | Firebase/Google Cloud コンソールで、サービスアカウントの鍵を作り直す |
 | `serviceAccount.json` | `~/fb-upload` | 同上(古い鍵は削除) |
-| `credentials.json`, `token.json` | `~/mail-collect` | Gmail認証。`reissue_gmail_token.py` |
 | Gmail認証(カレンダー同期側) | `~/firebase-cal-sync` | `gmail-reauth.js` |
 
 **PIN**(画面のログイン)は Firebase の `config/authorized_pins` と `config/viewer_pins` で管理。
@@ -144,8 +143,9 @@
 
 ## 6. 未決・要確認の一覧
 
-- 台帳の「要確認」: mail-collect が今も現役か / launchd設定ファイルの場所 / MyClip4 の拡張フォルダ / chiban_navi の現状 / `~/現場元データ`・`~/スクショ` の役割
+- 台帳の「要確認」: launchd設定ファイルの場所 / MyClip4 の拡張フォルダ / chiban_navi の現状 / `~/現場元データ`・`~/スクショ` の役割
 - **`~/firebase-cal-sync` と `~/.claude/skills` をバックアップする場所**(`my-sheet` は公開の可能性があるため、別の非公開リポジトリが候補)
+- `~/mail-collect` の後始末(使っていないので、認証ファイルごと消す。Googleアカウント側の連携の取り消しも)
 - MyClip4 のデータ書き出し機能(未作成)
 - 常時稼働の専用機(2017年のiMacの案)と、Mac依存を減らす方針(取り込みスクリプトのクラウド化)
 - 各機能の稼働状況を1画面で見る「状態画面」(未作成)
