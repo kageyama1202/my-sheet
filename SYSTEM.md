@@ -1,9 +1,9 @@
-<!-- VERSION: 2026-12-13 v3 (mail-collect は使っていないと確認。「要確認」が残る行は下の6を参照) -->
+<!-- VERSION: 2026-12-13 v4 (古いMacを手放す前の初期化の手順を追加。「要確認」が残る行は下の6を参照) -->
 
 # 現場システム 復旧説明書 (SYSTEM.md)
 
 **この1枚だけ読めば、Mac買い替え・故障・緊急時に「何がどこで動いていて、どう戻すか」が分かる状態を保つ。**
-最終更新: 2026-12-13 (v3)
+最終更新: 2026-12-13 (v4)
 
 ---
 
@@ -91,6 +91,9 @@
 2. 次のフォルダをまとめて新しいMacへ移す(Time Machine や外付けでよい): `~/firebase-cal-sync` `~/fb-upload` `~/genba_tools` `~/現場元データ` `~/chiban_navi` `~/Documents/GenbaCamera` `~/.claude/skills` と、デスクトップの `sf-report-probe`。
 3. MyClip4 の定型文・履歴を控える。
 4. 秘密ファイルは、コピーするか再発行するかを決める(3-3)。
+
+**古いMacを手放す前に(移行が全部済んでから):**
+- 「すべてのコンテンツと設定を消去」で初期化する(FileVault オン推奨)。`~/mail-collect` の認証ファイルもこれで消える。念のため、Googleアカウントの「サードパーティのアプリ」で、使っていない連携(mail-collect 用)を取り消す。
 
 新しいMacで:
 1. Chrome、Claudeデスクトップ、Xcode、Node.js、Python、gcloud/firebase CLI、git、Ghostscript を入れてログイン。
