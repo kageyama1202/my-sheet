@@ -1,4 +1,4 @@
-<!-- VERSION: 2026-12-09 / pdf-note v27 (直線ツール「／ 直線」と点をつなぐ「⬠ 多角形・折れ線」を追加: 角度(0/45/90度)と既存の端点に吸着。ペン長押しの直線化を緩め、直線化後も指先で端点を動かせるように) | 前: 2026-11-29 / pdf-note v26 (線・図形ボタンを「分割ボタン」化: 本体を押すと直前に選んだ道具をそのまま使え、右の▾を押した時だけプルダウンで切り替え) | 前: 2026-11-28 / pdf-note v25 (ツールバーをコンパクト化: 線・図形・色・太さ/線種をプルダウンに集約。文字/選択/消しゴム/写真/戻す/書き出しは1タップのまま) | 前: 2026-11-28 / pdf-note v24 (矢印を曲げられるように: 「⤴ 曲線矢印」ツール追加 / 矢印を選ぶと中央にオレンジの丸が出て、ドラッグで曲げる・まっすぐに戻す) | 前: 2026-11-25 / pdf-note v23 (太さ・塗り・線種を、ツールとは別の「設定バー」(ラベル付き・連結ボタン)に分離。選んだ道具や部品に必要な項目だけ表示/文字は「文字の大きさ」表示) | 前: 2026-11-25 / pdf-note v22 (線の太さを5段階(極細/細/中/太/極太)の選択式に) | 前: 2026-11-25 / pdf-note v21 (文字ツールでペンをタップした時、入力欄が二重に開いて別ページ・別位置に文字が入る問題を修正) | 前: 2026-11-25 / pdf-note v20 (案件情報バーがツールバー(複数段)に重なる問題を修正: ツールバーの下端に合わせて表示) | 前: 2026-11-24 / pdf-note v19 (🧽消しゴム追加(なぞった部品を丸ごと消す/戻せる)/文字を確定した直後に選択状態にして、そのまま移動できる) | 前: 2026-11-24 / pdf-note v18 (ペン線を細く(旧「細」=最太)/塗り・枠のみ・実線・点線を並べて選ぶ方式/蛍光を長押しで直線(太さ変更可)/矢印・両矢印ツール追加) | 前: 2026-11-22 / pdf-note v17 (選択→移動の取りこぼし対策: 小さい部品で取っ手に吸われて拡大縮小になる問題/選択中の部品を優先してつかむ/指でつかむ範囲を広げる/枠の中をタップして選べる/指が固まって動かなくなる対策) | 前: 2026-11-20 / pdf-note v16 (📋 案件名コピーボタン追加(ツールバーと案件情報パネル) / ピンチ拡大の解像度アップ: 最大16倍・1.5倍オーバーサンプリング・描画上限引き上げ・再描画を早める) | 前: 2026-11-10 / pdf-note v15 (案件PDFを端末に保存して2回目から通信なしで開く/更新確認/オフライン対応/保存領域の永続化要求) | 前: v14 (案件情報バー: 施工日・施工指示を常時薄く表示/タップで全項目+メモ) | 前: v13 (🖼 写真をPDFに貼り付け: 移動/拡大縮小/上に書き込み、写真と一緒に動く/書き出しに反映) | 前: v12 (← 案件に戻るボタン追加) | 前: 2026-11-08 / pdf-note v11 (保存状況を名前より前に表示 / 画面にバージョン表示を追加 / 案件のクラウドPDF連携: ?case=案件キー でFirebase Storageから開き、書き込みをRealtime DBに同期) -->
+<!-- VERSION: 2026-12-12 / pdf-note v28 (案件のクラウドパネルに「現調シート(浴室/キッチン)」ボタンを追加: templates/のPDFをその案件に追加して開く。同じシートが既にあればそれを開く) | 前: 2026-12-09 / pdf-note v27 (直線ツール「／ 直線」と点をつなぐ「⬠ 多角形・折れ線」を追加: 角度(0/45/90度)と既存の端点に吸着。ペン長押しの直線化を緩め、直線化後も指先で端点を動かせるように) | 前: 2026-11-29 / pdf-note v26 (線・図形ボタンを「分割ボタン」化: 本体を押すと直前に選んだ道具をそのまま使え、右の▾を押した時だけプルダウンで切り替え) | 前: 2026-11-28 / pdf-note v25 (ツールバーをコンパクト化: 線・図形・色・太さ/線種をプルダウンに集約。文字/選択/消しゴム/写真/戻す/書き出しは1タップのまま) | 前: 2026-11-28 / pdf-note v24 (矢印を曲げられるように: 「⤴ 曲線矢印」ツール追加 / 矢印を選ぶと中央にオレンジの丸が出て、ドラッグで曲げる・まっすぐに戻す) | 前: 2026-11-25 / pdf-note v23 (太さ・塗り・線種を、ツールとは別の「設定バー」(ラベル付き・連結ボタン)に分離。選んだ道具や部品に必要な項目だけ表示/文字は「文字の大きさ」表示) | 前: 2026-11-25 / pdf-note v22 (線の太さを5段階(極細/細/中/太/極太)の選択式に) | 前: 2026-11-25 / pdf-note v21 (文字ツールでペンをタップした時、入力欄が二重に開いて別ページ・別位置に文字が入る問題を修正) | 前: 2026-11-25 / pdf-note v20 (案件情報バーがツールバー(複数段)に重なる問題を修正: ツールバーの下端に合わせて表示) | 前: 2026-11-24 / pdf-note v19 (🧽消しゴム追加(なぞった部品を丸ごと消す/戻せる)/文字を確定した直後に選択状態にして、そのまま移動できる) | 前: 2026-11-24 / pdf-note v18 (ペン線を細く(旧「細」=最太)/塗り・枠のみ・実線・点線を並べて選ぶ方式/蛍光を長押しで直線(太さ変更可)/矢印・両矢印ツール追加) | 前: 2026-11-22 / pdf-note v17 (選択→移動の取りこぼし対策: 小さい部品で取っ手に吸われて拡大縮小になる問題/選択中の部品を優先してつかむ/指でつかむ範囲を広げる/枠の中をタップして選べる/指が固まって動かなくなる対策) | 前: 2026-11-20 / pdf-note v16 (📋 案件名コピーボタン追加(ツールバーと案件情報パネル) / ピンチ拡大の解像度アップ: 最大16倍・1.5倍オーバーサンプリング・描画上限引き上げ・再描画を早める) | 前: 2026-11-10 / pdf-note v15 (案件PDFを端末に保存して2回目から通信なしで開く/更新確認/オフライン対応/保存領域の永続化要求) | 前: v14 (案件情報バー: 施工日・施工指示を常時薄く表示/タップで全項目+メモ) | 前: v13 (🖼 写真をPDFに貼り付け: 移動/拡大縮小/上に書き込み、写真と一緒に動く/書き出しに反映) | 前: v12 (← 案件に戻るボタン追加) | 前: 2026-11-08 / pdf-note v11 (保存状況を名前より前に表示 / 画面にバージョン表示を追加 / 案件のクラウドPDF連携: ?case=案件キー でFirebase Storageから開き、書き込みをRealtime DBに同期) -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -133,10 +133,11 @@ body{display:flex;flex-direction:column;position:fixed;inset:0;-webkit-user-sele
   <div id="chead"><b id="ctitle">☁ 案件ファイル</b><button class="b" id="cclose">閉じる</button></div>
   <div id="clist"></div>
   <div class="trow"><button class="b on" id="cUp">＋ PDF・写真を追加</button><input type="file" id="cfile" accept="application/pdf,.pdf,image/*" multiple hidden><span id="cst" style="font-size:13px;color:#bbb"></span></div>
+  <div class="trow" style="margin-top:6px"><button class="b" id="cSheetB">📐 現調シート(浴室)</button><button class="b" id="cSheetK">📐 現調シート(キッチン)</button></div>
 </div>
 <div id="infoBar"></div><div id="infoPanel"></div>
 <div id="polyBar" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:max(34px,calc(env(safe-area-inset-bottom) + 28px));z-index:36;gap:6px;background:#2b2b2b;border:1px solid #666;border-radius:12px;padding:6px 8px;box-shadow:0 4px 18px rgba(0,0,0,.6)"><span style="font-size:12px;color:#bbb;align-self:center">点をつなぐ</span><button class="b" id="pbBack">↩︎ 1点戻す</button><button class="b" id="pbOpen">✓ 確定</button><button class="b" id="pbClose" style="background:#1e88e5;border-color:#90caf9">⬠ 閉じて確定</button><button class="b" id="pbCancel">✕ やめる</button></div>
-<div id="verTag" style="position:fixed;left:6px;bottom:max(4px,env(safe-area-inset-bottom));z-index:20;font-size:10px;color:rgba(255,255,255,.55);pointer-events:none">pdf-note v27 / 2026-12-09</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:max(4px,env(safe-area-inset-bottom));z-index:20;font-size:10px;color:rgba(255,255,255,.55);pointer-events:none">pdf-note v28 / 2026-12-12</div>
 <div id="xpanel"><div id="xmsg"></div><div id="xbtns" class="trow" style="justify-content:flex-end;flex-wrap:wrap"></div></div>
 <div id="tpanel">
   <textarea id="tpText" rows="2" placeholder="ここに文字を入力"></textarea>
@@ -1626,6 +1627,31 @@ $('cfile').onchange=async e=>{
   }catch(err){$('cst').textContent='❌ '+((err&&err.message)||err);return;}
   showCloudPanel();
 };
+
+/* ===== 現調シート: templates/のPDFを案件に追加して開く(同名が既にあればそれを開く) ===== */
+async function openGenchouSheet(tplUrl,label){
+  const st=$('cst');
+  try{
+    st.textContent='⏳ '+label+' を準備中…';
+    const c=await cloudInit();
+    const want=label+'.pdf';
+    const cur=await cloudList();
+    let ref=cur.find(r=>dispName(r.name)===want);
+    if(!ref){
+      const r=await fetch(tplUrl+'?v='+Date.now());
+      if(!r.ok)throw new Error('シートを取得できません(HTTP '+r.status+')');
+      const blob=await r.blob();
+      const nref=c.st.ref('users/'+c.uk+'/case_files/'+CASE_KEY+'/'+Date.now()+'_'+want);
+      await nref.put(blob,{contentType:'application/pdf'});
+      ref=nref;
+    }
+    st.textContent='';
+    $('cpanel').classList.remove('show');
+    await cloudOpen(ref);
+  }catch(err){st.textContent='❌ '+((err&&err.message)||err);}
+}
+$('cSheetB').onclick=()=>openGenchouSheet('templates/genchou-bath.pdf','現調シート_浴室');
+$('cSheetK').onclick=()=>openGenchouSheet('templates/genchou-kitchen.pdf','現調シート_キッチン');
 
 /* ===== 起動: 案件モードなら案件ファイル、通常は前回のPDFを自動で開く ===== */
 (async()=>{
