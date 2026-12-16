@@ -1,8 +1,9 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-03-001
+// VERSION: 2026-12-16-001
+// 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-03-001";
+var MODAL_JS_VERSION = "2026-12-16-001";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -123,7 +124,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
 
   var html = '<div class="modal-header-info">';
   html += '<div class="modal-date-row">🔨 '+sekouStr+' | 📋 '+shitamiStr+' | 📅 '+yoteiStr+'</div>';
-  html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button></div></div>';
+  html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button> <button id="modal-share-btn" class="modal-copy-btn" style="background:#e0f7fa;border-color:#00838f;color:#006064;font-weight:bold;">🔗 施工者用URL</button></div></div>';
 
   var geoM = obj.geocode || null;
   var geoOkM = geoM && (geoM.confidence === 'exact' || geoM.confidence === 'high') && geoM.lat != null && geoM.lng != null;
@@ -399,6 +400,63 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     var url='genba-mode.html?case='+encodeURIComponent(key)+'&name='+encodeURIComponent(ankenText)+'&addr='+encodeURIComponent(getSafeValModal(cols,11).replace(/\s+/g,''))+'&mode=photos';
     var w=window.open(url,'genbaMode');
     if(!w){location.href=url;}
+  });
+
+  // ★2026-12-16追加★ 🔗 施工者用URL：この案件の写真だけをログインなしで見られるURLを発行/停止する(閲覧ページ photo-view.html、窓口はCloud Runの photoShareAdmin)
+  document.getElementById('modal-share-btn').addEventListener('click',function(){
+    var FN='https://us-central1-project-6745138395263517914.cloudfunctions.net/photoShareAdmin';
+    var u=(window.firebase&&firebase.auth&&firebase.auth().currentUser)||null;
+    if(!u){alert('ログイン情報を確認できません。ログインし直してください');return;}
+    function call(action){
+      return u.getIdToken().then(function(tk){
+        return fetch(FN,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},
+          body:JSON.stringify({action:action,caseKey:key,caseName:ankenText})});
+      }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){
+        if(!r.ok||j.status!=='ok')throw new Error(j.message||('HTTP '+r.status));
+        return j;
+      });});
+    }
+    var ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box=document.createElement('div');
+    box.style.cssText='background:#fff;color:#222;border-radius:12px;padding:16px;max-width:460px;width:100%;font-size:14px;line-height:1.6;max-height:90vh;overflow:auto;';
+    ov.appendChild(box);document.body.appendChild(ov);
+    function close(){if(ov.parentNode)ov.parentNode.removeChild(ov);}
+    ov.addEventListener('click',function(ev){if(ev.target===ov)close();});
+    function btn(label,bg,fn){var b=document.createElement('button');b.textContent=label;b.style.cssText='font-size:15px;padding:10px 14px;border:none;border-radius:8px;margin:4px 6px 0 0;color:#fff;background:'+bg+';';b.onclick=fn;return b;}
+    function say(t){box.textContent='';var d=document.createElement('div');d.textContent=t;box.appendChild(d);}
+    function fmt(ms){var d=new Date(ms);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+    function draw(st){
+      box.textContent='';
+      var h=document.createElement('div');h.style.cssText='font-weight:bold;font-size:16px;margin-bottom:6px;';h.textContent='🔗 施工者用URL(写真だけ見られます)';box.appendChild(h);
+      var nm=document.createElement('div');nm.style.cssText='color:#666;font-size:12px;margin-bottom:8px;word-break:break-all;';nm.textContent=ankenText;box.appendChild(nm);
+      if(!st.active){
+        var t=document.createElement('div');t.textContent='まだ発行していません。発行すると、この案件の写真だけをログインなしで見られるURLができます。';box.appendChild(t);
+        box.appendChild(btn('URLを発行する','#00838f',function(){say('発行しています…');call('create').then(draw).catch(function(e){say('発行できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});}));
+        box.appendChild(btn('閉じる','#757575',close));
+        return;
+      }
+      var url=new URL('photo-view.html?id='+encodeURIComponent(st.shareId),location.href).href;
+      var inp=document.createElement('input');inp.type='text';inp.readOnly=true;inp.value=url;
+      inp.style.cssText='width:100%;font-size:13px;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:6px;';
+      inp.onfocus=function(){inp.select();};box.appendChild(inp);
+      var warn=document.createElement('div');warn.style.cssText='font-size:12px;color:#b71c1c;margin-bottom:6px;';
+      warn.textContent='このURLを知っている人は誰でも、この案件の写真を見られます。渡す相手に気をつけてください。不要になったら「共有を停止」で見られなくなります。';box.appendChild(warn);
+      var info=document.createElement('div');info.style.cssText='font-size:12px;color:#666;margin-bottom:4px;';
+      info.textContent='発行: '+(st.createdAt?fmt(st.createdAt):'-')+'　最後に見られた: '+(st.lastViewedAt?fmt(st.lastViewedAt):'まだ見られていません');box.appendChild(info);
+      var cp=btn('URLをコピー','#00838f',function(){
+        var done=function(){cp.textContent='✔ コピーしました';setTimeout(function(){cp.textContent='URLをコピー';},2000);};
+        if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done).catch(function(){inp.focus();inp.select();});}
+        else{inp.focus();inp.select();}
+      });box.appendChild(cp);
+      box.appendChild(btn('共有を停止','#c62828',function(){
+        if(!confirm('共有を停止すると、このURLでは写真を見られなくなります。よろしいですか？'))return;
+        say('停止しています…');call('revoke').then(draw).catch(function(e){say('停止できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});
+      }));
+      box.appendChild(btn('閉じる','#757575',close));
+    }
+    say('確認しています…');
+    call('status').then(draw).catch(function(e){say('確認できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});
   });
 
   // ★2026-11-05追加★ 名前のみコピー：先頭の【SK手配】等のプレフィックスを除いた「小野 奈津子 様邸」部分だけをコピー
