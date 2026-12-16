@@ -1,9 +1,10 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-16-001
+// VERSION: 2026-12-17-001
+// 【2026-12-17】案件モーダルの地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけ)
 // 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-16-001";
+var MODAL_JS_VERSION = "2026-12-17-001";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -127,7 +128,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button> <button id="modal-share-btn" class="modal-copy-btn" style="background:#e0f7fa;border-color:#00838f;color:#006064;font-weight:bold;">🔗 施工者用URL</button></div></div>';
 
   var geoM = obj.geocode || null;
-  var geoOkM = geoM && (geoM.confidence === 'exact' || geoM.confidence === 'high') && geoM.lat != null && geoM.lng != null;
+  var geoOkM = geoM && (geoM.confidence === 'exact' || geoM.confidence === 'high' || geoM.confidence === 'mid') && geoM.lat != null && geoM.lng != null;
   var geoNeedsReviewM = geoM && (geoM.confidence === 'low' || geoM.confidence === 'fail');
 
   html += '<div class="modal-section"><h4>📄 CSVデータ</h4><table class="modal-table">';

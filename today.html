@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-05-001 -->
+<!-- VERSION: 2026-12-17-001 -->
+<!-- 【2026-12-17 v001】地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけで、中精度は住所の文字検索に戻っていた)。画面右下にバージョン表示を追加 -->
 <!-- 【2026-12-05】メール案件の✉マークを、邸名の前から区分(新/リ)の列へ移動 -->
 <!-- 【2026-12-03 v001】メール案件など「SFのCSVに施工日が無い案件」にも、モーダルで手動の施工日(manualSekouDate)を入れられるようにした。手動の施工日が入っていれば「施工日なし」扱いにせず、通常の案件と同じく今日の一覧に載り、施工日順に並ぶ(施工日欄は紫の太字)。メール由来(mailDerived)の案件は管理名の前に✉を付ける -->
 <!-- 【2026-12-01 v001】CPU常時30%超の原因だった注目/連絡/SMS/下見確認の点滅アニメーション(infinite)を廃止し、静的な色に変更。表示内容・動作は同じ -->
@@ -614,7 +615,7 @@ merged.forEach(function(item,idx){
           var short=disp.replace(/^(北海道|東京都|大阪府|京都府|[一-龠]{2,3}県)/,'');
           if(short.startsWith('札幌市'))short=short.replace(/^札幌市/,'');else short=short.replace(/^.+?郡(?=.*?[町村])/,'');
           var geo=obj.geocode||null;
-          var geoOk=geo&&(geo.confidence==='exact'||geo.confidence==='high')&&geo.lat&&geo.lng;
+          var geoOk=geo&&(geo.confidence==='exact'||geo.confidence==='high'||geo.confidence==='mid')&&geo.lat&&geo.lng;
           var mapUrl=geoOk
             ? 'https://www.google.com/maps/search/?api=1&query='+geo.lat+','+geo.lng
             : 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(clean);
@@ -646,5 +647,6 @@ document.getElementById('countDisplay').textContent=countText;
 if(searchInput.value)applyTextSearch();
 }
 </script>
+<div id="verBadge" style="position:fixed;right:6px;bottom:2px;font-size:10px;color:#999;z-index:5;pointer-events:none;">today.html v2026-12-17-001</div>
 </body>
 </html>

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-11-06-001 -->
+<!-- VERSION: 2026-12-17-001 -->
+<!-- 【2026-12-17 v001】ルートの「🗺 MAP」ボタンが住所の文字検索だけだったのを、座標がある案件は緯度経度で開くよう変更(座標が無い案件は従来どおり住所)。画面右下にバージョン表示を追加 -->
 <!--
   agenda.html（Today's Agenda）
   2026-09-29-001：行動メモを「消すまで残る」方式に変更
@@ -406,7 +407,8 @@ function getSafeVal(cols, i) {
   if (Array.isArray(cols)) return (cols.length > i && cols[i] != null) ? String(cols[i]) : '';
   return '';
 }
-function mapsUrl(addr) {
+function mapsUrl(addr, lat, lng) {
+  if (lat != null && lng != null) return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr || '');
 }
 
@@ -1317,7 +1319,7 @@ function renderRoute(timeline) {
     if (item.fixedTime) html += '<span class="lock">⏰' + esc(item.fixedTime) + '</span>';
     if (r.warn) html += '<span class="warn">' + esc(r.warn) + '</span>';
     html += '</div></div>';
-    if (item.addr) html += '<a class="btn-map" href="' + mapsUrl(item.addr) + '" target="_blank" rel="noopener">🗺 MAP</a>';
+    if (item.addr) html += '<a class="btn-map" href="' + mapsUrl(item.addr, item.hasGeo ? item.lat : null, item.hasGeo ? item.lng : null) + '" target="_blank" rel="noopener">🗺 MAP</a>';
     html += '</div>';
   });
   document.getElementById('routeBody').innerHTML = html;
@@ -1361,5 +1363,6 @@ function updateRouteAvailability() {
 // ==================== INIT ====================
 loadData();
 </script>
+<div style="position:fixed;right:6px;bottom:2px;font-size:10px;color:#999;z-index:5;pointer-events:none;">agenda.html v2026-12-17-001</div>
 </body>
 </html>
