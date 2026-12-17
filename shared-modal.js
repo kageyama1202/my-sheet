@@ -1,11 +1,12 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-17-002
+// VERSION: 2026-12-17-003
+// 【2026-12-17 v003】「PDFも見せる」は、pdf-noteの「📤 書き出し」で作った書き込み入りPDFが出る、という表示に変更
 // 【2026-12-17 v002】施工者用URLの画面に「📄 PDFも見せる」のチェックを追加(初期値OFF。ONにすると、この案件のPDFも共有ページに出る)
 // 【2026-12-17】案件モーダルの地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけ)
 // 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-17-002";
+var MODAL_JS_VERSION = "2026-12-17-003";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -433,7 +434,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
       var lb=document.createElement('label');lb.style.cssText='display:block;margin:8px 0;font-size:14px;';
       var cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;cb.style.cssText='width:18px;height:18px;vertical-align:middle;margin-right:6px;';
       cb.onchange=function(){onchg(cb.checked,cb);};
-      lb.appendChild(cb);lb.appendChild(document.createTextNode('📄 PDFも見せる(この案件のPDFが全部出ます。依頼書なども含まれます)'));
+      lb.appendChild(cb);lb.appendChild(document.createTextNode('📄 書き込み入りPDFも見せる(ノートで「📤 書き出し」したPDFが出ます。元のPDFは出ません)'));
       return lb;
     }
     function draw(st){
