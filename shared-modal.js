@@ -1,10 +1,11 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-17-001
+// VERSION: 2026-12-17-002
+// 【2026-12-17 v002】施工者用URLの画面に「📄 PDFも見せる」のチェックを追加(初期値OFF。ONにすると、この案件のPDFも共有ページに出る)
 // 【2026-12-17】案件モーダルの地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけ)
 // 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-17-001";
+var MODAL_JS_VERSION = "2026-12-17-002";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -408,10 +409,10 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     var FN='https://us-central1-project-6745138395263517914.cloudfunctions.net/photoShareAdmin';
     var u=(window.firebase&&firebase.auth&&firebase.auth().currentUser)||null;
     if(!u){alert('ログイン情報を確認できません。ログインし直してください');return;}
-    function call(action){
+    function call(action,extra){
       return u.getIdToken().then(function(tk){
         return fetch(FN,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},
-          body:JSON.stringify({action:action,caseKey:key,caseName:ankenText})});
+          body:JSON.stringify(Object.assign({action:action,caseKey:key,caseName:ankenText},extra||{}))});
       }).then(function(r){return r.json().catch(function(){return {};}).then(function(j){
         if(!r.ok||j.status!=='ok')throw new Error(j.message||('HTTP '+r.status));
         return j;
@@ -427,13 +428,22 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     function btn(label,bg,fn){var b=document.createElement('button');b.textContent=label;b.style.cssText='font-size:15px;padding:10px 14px;border:none;border-radius:8px;margin:4px 6px 0 0;color:#fff;background:'+bg+';';b.onclick=fn;return b;}
     function say(t){box.textContent='';var d=document.createElement('div');d.textContent=t;box.appendChild(d);}
     function fmt(ms){var d=new Date(ms);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+    var wantPdf=false;
+    function pdfBox(checked,onchg){
+      var lb=document.createElement('label');lb.style.cssText='display:block;margin:8px 0;font-size:14px;';
+      var cb=document.createElement('input');cb.type='checkbox';cb.checked=checked;cb.style.cssText='width:18px;height:18px;vertical-align:middle;margin-right:6px;';
+      cb.onchange=function(){onchg(cb.checked,cb);};
+      lb.appendChild(cb);lb.appendChild(document.createTextNode('📄 PDFも見せる(この案件のPDFが全部出ます。依頼書なども含まれます)'));
+      return lb;
+    }
     function draw(st){
       box.textContent='';
-      var h=document.createElement('div');h.style.cssText='font-weight:bold;font-size:16px;margin-bottom:6px;';h.textContent='🔗 施工者用URL(写真だけ見られます)';box.appendChild(h);
+      var h=document.createElement('div');h.style.cssText='font-weight:bold;font-size:16px;margin-bottom:6px;';h.textContent='🔗 施工者用URL(写真'+(st.active&&st.includePdfs?'とPDF':'だけ')+'が見られます)';box.appendChild(h);
       var nm=document.createElement('div');nm.style.cssText='color:#666;font-size:12px;margin-bottom:8px;word-break:break-all;';nm.textContent=ankenText;box.appendChild(nm);
       if(!st.active){
         var t=document.createElement('div');t.textContent='まだ発行していません。発行すると、この案件の写真だけをログインなしで見られるURLができます。';box.appendChild(t);
-        box.appendChild(btn('URLを発行する','#00838f',function(){say('発行しています…');call('create').then(draw).catch(function(e){say('発行できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});}));
+        box.appendChild(pdfBox(wantPdf,function(v){wantPdf=v;}));
+        box.appendChild(btn('URLを発行する','#00838f',function(){say('発行しています…');call('create',{includePdfs:wantPdf}).then(draw).catch(function(e){say('発行できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});}));
         box.appendChild(btn('閉じる','#757575',close));
         return;
       }
@@ -441,8 +451,12 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
       var inp=document.createElement('input');inp.type='text';inp.readOnly=true;inp.value=url;
       inp.style.cssText='width:100%;font-size:13px;padding:8px;border:1px solid #bbb;border-radius:6px;margin-bottom:6px;';
       inp.onfocus=function(){inp.select();};box.appendChild(inp);
+      box.appendChild(pdfBox(!!st.includePdfs,function(v,cb){
+        cb.disabled=true;
+        call('setpdf',{includePdfs:v}).then(draw).catch(function(e){alert('切り替えできませんでした: '+e.message);cb.checked=!v;cb.disabled=false;});
+      }));
       var warn=document.createElement('div');warn.style.cssText='font-size:12px;color:#b71c1c;margin-bottom:6px;';
-      warn.textContent='このURLを知っている人は誰でも、この案件の写真を見られます。渡す相手に気をつけてください。不要になったら「共有を停止」で見られなくなります。';box.appendChild(warn);
+      warn.textContent='このURLを知っている人は誰でも、この案件の写真'+(st.includePdfs?'とPDF':'')+'を見られます。渡す相手に気をつけてください。不要になったら「共有を停止」で見られなくなります。';box.appendChild(warn);
       var info=document.createElement('div');info.style.cssText='font-size:12px;color:#666;margin-bottom:4px;';
       info.textContent='発行: '+(st.createdAt?fmt(st.createdAt):'-')+'　最後に見られた: '+(st.lastViewedAt?fmt(st.lastViewedAt):'まだ見られていません');box.appendChild(info);
       var cp=btn('URLをコピー','#00838f',function(){
@@ -451,7 +465,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
         else{inp.focus();inp.select();}
       });box.appendChild(cp);
       box.appendChild(btn('共有を停止','#c62828',function(){
-        if(!confirm('共有を停止すると、このURLでは写真を見られなくなります。よろしいですか？'))return;
+        if(!confirm('共有を停止すると、このURLでは写真もPDFも見られなくなります。よろしいですか？'))return;
         say('停止しています…');call('revoke').then(draw).catch(function(e){say('停止できませんでした: '+e.message);box.appendChild(btn('閉じる','#757575',close));});
       }));
       box.appendChild(btn('閉じる','#757575',close));
