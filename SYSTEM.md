@@ -1,9 +1,9 @@
-<!-- VERSION: 2026-12-13 v4 (古いMacを手放す前の初期化の手順を追加。「要確認」が残る行は下の6を参照) -->
+<!-- VERSION: 2026-12-18 v5 (古いMacを手放す前の初期化の手順を追加。「要確認」が残る行は下の6を参照) -->
 
 # 現場システム 復旧説明書 (SYSTEM.md)
 
 **この1枚だけ読めば、Mac買い替え・故障・緊急時に「何がどこで動いていて、どう戻すか」が分かる状態を保つ。**
-最終更新: 2026-12-13 (v4)
+最終更新: 2026-12-18 (v5)
 
 ---
 
@@ -43,6 +43,7 @@
 | 機能 | 役割 | 区分 | ソース置き場 | 壊れたら | 引っ越し時 |
 |---|---|---|---|---|---|
 | my-sheet 画面群 (index / today / action / calendar / admin / sms / kari-yoyaku / schedule-check / viewer ほか) | 案件・日程・連絡・仮予約の画面 | A (GitHub Pages + Firebase Realtime Database) | GitHub `kageyama1202/my-sheet`。Macの `~/my-sheet` は写し(`_old_20261204` は旧ファイルの退避) | GitHubの履歴から前の版へ戻す。反映遅れ(最大30〜40分)は、画面のバージョン表示で見分ける | URLで開くだけ。`~/my-sheet` は git clone し直し |
+| action.html の専用モード | `action.html?solo=1` で開くと「トップ」「全予定」リンクを消し、戻る操作でも他ページへ出ない。iPadのホーム画面アイコン用 | A | 同上 | `?solo=1` を外せば通常表示 | なし |
 | shared-modal.js / .css | 案件モーダル(全ページ共通) | A | 同上 | 同上。壊すと全ページに影響 | 同上 |
 | firebase-db.js / user-scope.js / login.html / user-admin.html | Firebase接続、ログイン(PIN)、利用者ごとのデータ分離 | A | 同上 | 全HTMLに `firebase-auth.js` が必須。認証まわりを変えるときは先に構成を確認(過去にiPadのログインが壊れた事故あり) | 同上 |
 | **カレンダー同期 + メール取り込み** (Cloud Functions: onTaskChanged, syncAll, mailPollGmail ほか) | Firebaseの変更をGoogleカレンダー・管理表へ反映。Gmailから依頼メールを10分ごとに取り込み | A (実行) / **B (ソースがMacだけ)** | **Macの `~/firebase-cal-sync/functions/index.js` のみ(GitHubに無い)**。日付付きの `.bak_*` が同じフォルダにある | 3-2 の手順で再デプロイ。障害復旧は 3-4 | **フォルダごと移す。可能なら先にGitHub(非公開リポジトリ)へ。** `service-account.json` は再発行(3-3) |

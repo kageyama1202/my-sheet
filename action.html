@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-12-001 -->
+<!-- VERSION: 2026-12-18-001 -->
+<!-- 【2026-12-18 v001】専用モード(?solo=1)を追加。付けて開くと「◀トップ」「📅全予定」を消し、ブラウザの戻るでもトップ/Todayへ行かないようにする(アクション専用。ホーム画面アイコン用)。付けない通常表示は従来どおり -->
 <!-- 【2026-12-12 v001】ホーム画面追加用のアイコン(action-icon.png)とアプリ名を指定。iPadのホーム画面から直接このページを開けるように。機能の変更なし -->
 <!-- 【2026-12-08 v001】左列の「下見予定」と「仮予約」を1つの「行動（時間順）」欄に統合。時刻の早い順に混ぜて表示し、仮予約が一番下に埋もれて見落とすのを防止。時間未定のものは末尾（下見は順番順）。チェック済みも位置は動かさず薄く表示。チェックの保存先は従来のまま -->
 <!-- 【2026-12-05 v001】画面上部と下部のバージョン表示を、ファイル先頭のVERSIONと同じ値に更新(12/4の変更で画面側の表示が更新されておらず、GitHub Pagesの反映遅れと見分けられなかったため)。機能の変更なし -->
@@ -131,15 +132,26 @@ body{font-family:'Hiragino Kaku Gothic Pro','Meiryo',sans-serif;background:#0f11
 @media (max-width:640px){.cols{flex-direction:column;}.col{width:100%;}}
 .hdr-link{color:#93c5fd !important;font-size:12px !important;}
 .card-sub a.tel{color:#6ee7b7;text-decoration:none;font-weight:bold;}
+body.solo .nav-out{display:none !important;}
 </style>
+<script>
+(function(){
+  var solo=/[?&]solo=1(&|$)/.test(location.search);
+  if(!solo)return;
+  document.addEventListener("DOMContentLoaded",function(){document.body.classList.add("solo");});
+  // 戻る操作でトップ/Todayへ出ないよう、この画面に留める
+  try{history.replaceState({solo:1},"");history.pushState({solo:2},"");}catch(e){}
+  window.addEventListener("popstate",function(){try{history.pushState({solo:2},"");}catch(e){}});
+})();
+</script>
 </head>
 <body>
 <div id="modal-overlay"><div id="modal-content"><button id="modal-close">✖ 閉じる</button><div id="modal-body"></div></div></div>
 
 <div class="header">
-  <a href="index.html">◀ トップ</a>
-  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-12-001</span></h2>
-  <a class="hdr-link" href="today.html">📅 全予定</a>
+  <a href="index.html" class="nav-out">◀ トップ</a>
+  <h2>⚡ アクション <span style="font-size:10px;color:#6b7280;font-weight:normal;">v2026-12-18-001</span></h2>
+  <a class="hdr-link nav-out" href="today.html">📅 全予定</a>
   <button class="refresh-btn" onclick="loadAll()">🔄 更新</button>
 </div>
 
@@ -831,7 +843,7 @@ function render(){
     rightHtml='<div class="col-head ct'+(ctAlert?' alert':'')+'">📞 連絡'+badgeHtml(ct)+'</div><div class="progress">要対応 <b>'+(totalAll-doneAllCnt)+'</b> 件（完了 '+doneAllCnt+' / '+totalAll+'）</div>'+html
       +'<div class="note">注目・連絡必要は施工日に関係なく全件表示（解除は案件モーダルのボタンで）<br>チェックは日付ごとに保存されます</div>';
   }
-  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-12-001</div>';
+  document.getElementById('mainContent').innerHTML=mailWarnHtml()+mailNoticeHtml()+'<div class="cols"><div class="col">'+leftHtml+'</div><div class="col">'+rightHtml+'</div></div><div class="ver">action.html v'+'2026-12-18-001</div>';
 }
 
 
