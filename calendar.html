@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-05-001 -->
+<!-- VERSION: 2026-12-19-001 -->
+<!-- 【2026-12-19】仮予約モーダルに「この候補を閉じる（理由を残す）」を追加 -->
 <!-- 【2026-12-05】メール案件は区分(新/リ)の位置に✉を付けて表示(例: 下✉新) -->
 <html lang="ja">
 <head>
@@ -104,7 +105,7 @@
     <label><input type="checkbox" id="chkYotei" checked><span class="legend-dot" style="background:#ef6c00;"></span> 下見予定</label>
     <label><input type="checkbox" id="chkPersonal" checked><span class="legend-dot" style="background:#7b1fa2;"></span> マイカレンダー</label>
   </div>
-  <div style="font-size:10px;color:#aaa;text-align:right;padding:2px 8px;">calendar.html v2026-12-05-001</div>
+  <div style="font-size:10px;color:#aaa;text-align:right;padding:2px 8px;">calendar.html v2026-12-19-001</div>
   <div id="noDataMsg">⚠️ トップメニューに戻って「最新データを取得」してください。</div>
   <div class="cal-wrapper" id="calWrapper">
     <div class="cal-grid" id="calGrid"></div>
@@ -316,6 +317,18 @@
       else if(parts.tel)guardSendTime(function(){location.href='sms:'+encodeURIComponent(parts.tel)+'?body='+encodeURIComponent(parts.smsText);markRepliedMulti(parts.replyTargets);});
       else alert('連絡先（メール・電話）が登録されていません');
     }
+    // 【2026-12-19】仮予約の候補を「理由つきで閉じる」: kari_yoyaku_closedへ退避してから一覧から外す(Gカレンダー・管理表の仮予定も自動で消える)
+    function kariCloseSlot(date,id,ev,SLOTS,done){
+      var r=prompt(date+' '+(ev.start||'')+' の候補を閉じます。理由の番号を入力してください\n1 統合済み（本物の案件が来た）\n2 別日に変更\n3 辞退・不要\n4 その他','1');
+      if(r===null)return;
+      var reason={'1':'統合済み','2':'別日に変更','3':'辞退・不要','4':'その他'}[String(r).trim()];
+      if(!reason){alert('1〜4の番号で入力してください');return;}
+      var cur=((SLOTS||{})[date]||{})[id]||ev||{};var rec={};
+      Object.keys(cur).forEach(function(k){if(k!=='kari_gcal_event_id')rec[k]=cur[k];});
+      rec.closedReason=reason;rec.closedAt=Date.now();
+      var u={};u['kari_yoyaku_closed/'+date+'/'+id]=rec;u['kari_yoyaku_slots/'+date+'/'+id]=null;
+      database.ref().update(u).then(done).catch(function(e){alert('閉じられませんでした：'+e.message);});
+    }
     function openKariModal(ev){
       var sb=kariStatusBadge(ev.status);
       var needsSend=(ev.status==='許可'||ev.status==='断り')&&!ev.replied;
@@ -343,10 +356,11 @@
       if(ev.email) html+='<button id="calKariMailBtn" style="flex:1;padding:11px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:#1a73e8;color:#fff;cursor:pointer;">📧 メールで連絡</button>';
       if(ev.tel) html+='<button id="calKariSmsBtn" style="flex:1;padding:11px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:#2e7d5b;color:#fff;cursor:pointer;">💬 SMSで連絡</button>';
       if(ev.email||ev.tel) html+='<button id="calKariCopyBtn" style="flex:1;padding:11px;border-radius:8px;border:1px solid #ccc;font-size:13px;font-weight:600;background:#fff;color:#333;cursor:pointer;">📋 本文をコピー</button>';
-      html+='</div><div style="font-size:11px;color:#888;margin-top:8px;">削除は仮予約ページで行ってください</div>';
+      html+='</div><button id="calKariCloseBtn" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #dc3545;background:#fff;color:#dc3545;font-size:13px;font-weight:600;cursor:pointer;">この候補を閉じる（理由を残す）</button>';
       document.getElementById('modal-body').innerHTML=html;modalOverlay.style.display='block';
 
       document.getElementById('calKariEditTime').value=ev.start||'';
+      document.getElementById('calKariCloseBtn').onclick=function(){kariCloseSlot(ev._dateKey,ev._id,ev,kariSlotsCache,function(){modalOverlay.style.display='none';reloadKariAndRenderCal();});};
       function calKariSaveField(upd){
         database.ref('kari_yoyaku_slots/'+ev._dateKey+'/'+ev._id).update(upd).then(function(){
           for(var k in upd) ev[k]=upd[k];
