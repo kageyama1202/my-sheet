@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-17-001 -->
-<!-- 【2026-12-17 v001】地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけで、中精度は住所の文字検索に戻っていた)。画面右下にバージョン表示を追加 -->
+<!-- VERSION: 2026-12-19-001 -->
+<!-- 【2026-12-19】施工日が空のメール案件(✉)でも、下見日(obj.date)が入っていれば「施工日なし」の一番下ではなく、その日付の位置に並べて表示する -->
 <!-- 【2026-12-05】メール案件の✉マークを、邸名の前から区分(新/リ)の列へ移動 -->
 <!-- 【2026-12-03 v001】メール案件など「SFのCSVに施工日が無い案件」にも、モーダルで手動の施工日(manualSekouDate)を入れられるようにした。手動の施工日が入っていれば「施工日なし」扱いにせず、通常の案件と同じく今日の一覧に載り、施工日順に並ぶ(施工日欄は紫の太字)。メール由来(mailDerived)の案件は管理名の前に✉を付ける -->
 <!-- 【2026-12-01 v001】CPU常時30%超の原因だった注目/連絡/SMS/下見確認の点滅アニメーション(infinite)を廃止し、静的な色に変更。表示内容・動作は同じ -->
@@ -123,6 +123,7 @@ tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 
 </style>
 </head>
 <body>
+<div style="position:fixed;right:6px;bottom:3px;font-size:10px;color:#999;z-index:99999;pointer-events:none;">v2026-12-19-001</div>
 <div id="tooltip"></div>
 <div id="modal-overlay"><div id="modal-content"><button id="modal-close">✖ 閉じる</button><div id="modal-body"></div></div></div>
 <div class="header-bar">
@@ -187,6 +188,7 @@ var colClasses=['col-no','col-status','col-kubun','col-name','col-company','col-
 var colHeaders=[null,'手配ステータス','区分','管理名','打合担当者','携帯','下見依頼日','備考','住所','街区住所','施工日','下見日','時間','下見予定日','時間','順','下','コ'];
 function getSafeVal(c,i){if(!c)return"";if(Array.isArray(c))return c.length>i&&c[i]!=null?String(c[i]):"";if(typeof c==='object')return c[i]!=null?String(c[i]):"";return"";}
 function formatToYMD(ds){if(!ds)return"";var d=String(ds).replace(/\s+/g,"").replace(/\//g,"-").replace(/\./g,"-");var p=d.split("-");if(p.length===3)return p[0]+"-"+String(p[1]).padStart(2,'0')+"-"+String(p[2]).padStart(2,'0');return d;}
+function mailDatedYMD(obj){if(!obj||!obj.mailDerived)return"";return formatToYMD(obj.date||"");}
 function sekouYMD(obj){var v=formatToYMD(getSafeVal(obj&&obj.csvData,2));if(v!=="")return v;return formatToYMD((obj&&obj.manualSekouDate)||"");}
 function extractCompany(v){if(!v)return"";return v.trim().split(/[\s　]+/)[0];}
 function extractArea(addr){if(!addr)return"";var a=addr.replace(/\s+/g,"");var s=a.match(/札幌市(.+?区)/);if(s)return s[1];var c=a.match(/北海道(.+?市)/);if(c&&!c[1].includes('札幌'))return c[1];var t=a.match(/郡(.+?[町村])/);if(t)return t[1];return"その他";}
@@ -541,12 +543,12 @@ var deadline10Date=addDays(today,10);var deadline21Date=addDays(today,21);
 var trH=document.createElement('tr');var h0=document.createElement('th');h0.textContent='No.';h0.className='col-no';trH.appendChild(h0);
 for(var hi=0;hi<displayCols.length;hi++){var h=document.createElement('th');h.className=colClasses[hi+1]||'';if(displayCols[hi]===-1){h.textContent='下見予定日';}else if(displayCols[hi]===-4){h.textContent='時間';h.style.background='#f3e5f5';h.style.color='#6a1b9a';}else if(displayCols[hi]===-5){h.textContent='時間';h.style.background='#e8f5e9';h.style.color='#2e7d32';}else if(displayCols[hi]===-3){h.textContent='順';h.style.background='#e3f2fd';h.style.color='#1565c0';}else if(displayCols[hi]===-6){h.textContent='下';h.title='現地下見完了チェック';}else if(displayCols[hi]===-7){h.textContent='コ';h.title='こちらから連絡して決定';}else if(displayCols[hi]===-8){h.textContent='街区住所';h.title='報告書用の住所（住所照合ツールで座標から作成）';h.style.background='#e8f5e9';h.style.color='#2e7d32';}else{h.textContent=globalHeaders[displayCols[hi]]||colHeaders[hi+1]||'';}trH.appendChild(h);}
 thead.appendChild(trH);
-var valid=Object.keys(globalTasks).filter(function(key){var obj=globalTasks[key],cols=obj.csvData;if(!cols)return false;var status=getSafeVal(cols,1).replace(/\s+/g,"");var sekouDate=sekouYMD(obj);if(sekouDate===''){if(!showNoSekou)return false;}else{if(sekouDate<today&&!showKanryo)return false;}if(status==="完了"&&!showKanryo)return false;if(status!=="完了"&&cStat.length>0&&!cStat.includes(status))return false;var kubun=getSafeVal(cols,3).replace(/\s+/g,"");if(cKub.length>0&&!cKub.includes(kubun))return false;var comp=extractCompany(getSafeVal(cols,5));if(cComp.length>0&&!cComp.includes(comp))return false;var area=extractArea(getSafeVal(cols,11));if(cArea.length>0&&!cArea.includes(area))return false;if(showContactOnly&&!obj.needsContact)return false;if(hideVisited&&obj.shitamiVisited)return false;
-    if(from||to){var dm=false;if(!cS&&!cD&&!cY&&!cAI)dm=true;if(cS&&sekouDate!==''&&inRange(sekouDate,from,to))dm=true;if(cD&&inRange(formatToYMD(getSafeVal(cols,12)),from,to))dm=true;if(cY&&inRange(obj.date||"",from,to))dm=true;if(cAI&&inRange(obj.ai_shitami_date||"",from,to))dm=true;if(sekouDate===''&&showNoSekou)dm=true;if(!dm)return false;}return true;});
-valid.sort(function(a,b){function eff(obj){var c=obj.csvData;var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD==='')return'9999-99-99';if(cY&&yD)return yD;if(cAI&&aiD)return aiD;if(cD&&sdD)return sdD;return skD;}return eff(globalTasks[a]).localeCompare(eff(globalTasks[b]));});
+var valid=Object.keys(globalTasks).filter(function(key){var obj=globalTasks[key],cols=obj.csvData;if(!cols)return false;var status=getSafeVal(cols,1).replace(/\s+/g,"");var sekouDate=sekouYMD(obj);if(sekouDate===''){var mdY=mailDatedYMD(obj);if(mdY!==''){if(mdY<today&&!showKanryo)return false;}else if(!showNoSekou)return false;}else{if(sekouDate<today&&!showKanryo)return false;}if(status==="完了"&&!showKanryo)return false;if(status!=="完了"&&cStat.length>0&&!cStat.includes(status))return false;var kubun=getSafeVal(cols,3).replace(/\s+/g,"");if(cKub.length>0&&!cKub.includes(kubun))return false;var comp=extractCompany(getSafeVal(cols,5));if(cComp.length>0&&!cComp.includes(comp))return false;var area=extractArea(getSafeVal(cols,11));if(cArea.length>0&&!cArea.includes(area))return false;if(showContactOnly&&!obj.needsContact)return false;if(hideVisited&&obj.shitamiVisited)return false;
+    if(from||to){var dm=false;if(!cS&&!cD&&!cY&&!cAI)dm=true;if(cS&&sekouDate!==''&&inRange(sekouDate,from,to))dm=true;if(cD&&inRange(formatToYMD(getSafeVal(cols,12)),from,to))dm=true;if(cY&&inRange(obj.date||"",from,to))dm=true;if(cAI&&inRange(obj.ai_shitami_date||"",from,to))dm=true;if(sekouDate===''&&mailDatedYMD(obj)!==''&&inRange(mailDatedYMD(obj),from,to))dm=true;if(sekouDate===''&&showNoSekou)dm=true;if(!dm)return false;}return true;});
+valid.sort(function(a,b){function eff(obj){var c=obj.csvData;var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD===''){var mdd=mailDatedYMD(obj);return mdd!==''?mdd:'9999-99-99';}if(cY&&yD)return yD;if(cAI&&aiD)return aiD;if(cD&&sdD)return sdD;return skD;}return eff(globalTasks[a]).localeCompare(eff(globalTasks[b]));});
 var personalInRange=getPersonalEventsInRange(from||null,to||null);
 var kariInRange=getKariEventsInRange(from||today,to||null);
-var taskItems=valid.map(function(key){var obj=globalTasks[key];var c=obj.csvData;var effDate='';var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD===''){effDate='9999-99-99';}else if(cY&&yD){effDate=yD;}else if(cAI&&aiD){effDate=aiD;}else if(cD&&sdD){effDate=sdD;}else{effDate=skD;}return{_type:'task',key:key,effDate:effDate,sekouDate:skD};});
+var taskItems=valid.map(function(key){var obj=globalTasks[key];var c=obj.csvData;var effDate='';var yD=formatToYMD(obj.date||'');var aiD=formatToYMD(obj.ai_shitami_date||'');var sdD=formatToYMD(getSafeVal(c,12));var skD=sekouYMD(obj);if(skD===''){var mdd2=mailDatedYMD(obj);effDate=mdd2!==''?mdd2:'9999-99-99';}else if(cY&&yD){effDate=yD;}else if(cAI&&aiD){effDate=aiD;}else if(cD&&sdD){effDate=sdD;}else{effDate=skD;}return{_type:'task',key:key,effDate:effDate,sekouDate:skD};});
 var personalItems=personalInRange.map(function(ev){return{_type:'personal',ev:ev,effDate:ev.dateKey};});
 var kariItems=kariInRange.map(function(ev){return{_type:'kari',ev:ev,effDate:ev.dateKey};});
 var merged=taskItems.concat(personalItems).concat(kariItems);merged.sort(function(a,b){return a.effDate.localeCompare(b.effDate);});
@@ -615,7 +617,7 @@ merged.forEach(function(item,idx){
           var short=disp.replace(/^(北海道|東京都|大阪府|京都府|[一-龠]{2,3}県)/,'');
           if(short.startsWith('札幌市'))short=short.replace(/^札幌市/,'');else short=short.replace(/^.+?郡(?=.*?[町村])/,'');
           var geo=obj.geocode||null;
-          var geoOk=geo&&(geo.confidence==='exact'||geo.confidence==='high'||geo.confidence==='mid')&&geo.lat&&geo.lng;
+          var geoOk=geo&&(geo.confidence==='exact'||geo.confidence==='high')&&geo.lat&&geo.lng;
           var mapUrl=geoOk
             ? 'https://www.google.com/maps/search/?api=1&query='+geo.lat+','+geo.lng
             : 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(clean);
@@ -647,6 +649,5 @@ document.getElementById('countDisplay').textContent=countText;
 if(searchInput.value)applyTextSearch();
 }
 </script>
-<div id="verBadge" style="position:fixed;right:6px;bottom:2px;font-size:10px;color:#999;z-index:5;pointer-events:none;">today.html v2026-12-17-001</div>
 </body>
 </html>

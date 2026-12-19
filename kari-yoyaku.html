@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-11-002 -->
+<!-- VERSION: 2026-12-19-001 -->
+<!-- 【2026-12-19】候補を「理由つきで閉じる」(統合済み/別日に変更/辞退・不要/その他)。閉じた候補はkari_yoyaku_closedへ退避し、Today・カレンダー・Gカレンダー・管理表から外れる。他日で対応可能済みの案内を追加。画面右下にバージョン表示 -->
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -350,6 +351,7 @@
 </style>
 </head>
 <body>
+<div style="position:fixed;right:6px;bottom:3px;font-size:10px;color:#999;z-index:99999;pointer-events:none;">v2026-12-19-001</div>
 
 <div id="topBar">
   <div id="navLinks" style="display:none;margin-bottom:4px;font-size:14px;font-weight:700;">
@@ -1286,6 +1288,9 @@ function openModal(date, id, e) {
     });
     members.sort(function (a, b) { return (a.date + (a.e.start || '')).localeCompare(b.date + (b.e.start || '')); });
     var canDec = canDecideStatus();
+    var hasOk = members.some(function (m) { var t = m.e.status || '仮'; return t === '許可' || t === '確定'; });
+    var hasKari = members.some(function (m) { return (m.e.status || '仮') === '仮'; });
+    var okNotice = (hasOk && hasKari && canDecideStatus()) ? '<div style="margin:6px 0;padding:6px 8px;border-radius:6px;background:#fff8e1;color:#8a6d00;font-size:11px;">同じ案件で対応可能にした候補日があります。不要な候補は「閉じる」→理由「別日に変更」で外せます。</div>' : '';
     var listHtml = members.map(function (m) {
       var mst = m.e.status || '仮';
       var sb = kariStatusBadge(mst);
@@ -1296,7 +1301,7 @@ function openModal(date, id, e) {
         if (mst !== '断り' && mst !== '確定') actions += '<button type="button" class="cand-act" data-d="' + m.date + '" data-i="' + m.id + '" data-s="断り">対応不可</button>';
         if (mst === '許可' || mst === '断り' || mst === '確定') actions += '<button type="button" class="cand-act" data-d="' + m.date + '" data-i="' + m.id + '" data-s="仮">仮に戻す</button>';
       }
-      if (canDelete && mst !== '確定') actions += '<button type="button" class="cand-del" data-d="' + m.date + '" data-i="' + m.id + '">削除</button>';
+      if (canDelete && (mst !== '確定' || canDecideStatus())) actions += '<button type="button" class="cand-del" data-d="' + m.date + '" data-i="' + m.id + '">' + (canDecideStatus() ? '閉じる' : '削除') + '</button>';
       var mNeedsSend = (mst === '許可' || mst === '断り') && !m.e.replied;
       return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;' + (isSelf ? 'background:var(--accent-dim);' : '') + '">'
         + '<span style="min-width:88px;">' + m.date + '</span><span style="min-width:44px;color:var(--accent);">' + (m.e.start || '') + '</span>'
@@ -1305,9 +1310,9 @@ function openModal(date, id, e) {
         + '</div>';
     }).join('');
     document.getElementById('modalRows').innerHTML += '<div class="mrow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"><b>候補日一覧（同じ案件・' + members.length + '件）：</b>'
-      + '<div style="margin-top:4px;">' + listHtml + '</div>'
+      + okNotice + '<div style="margin-top:4px;">' + listHtml + '</div>'
       + (canDec ? '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button type="button" id="mGroupMailBtn" style="flex:1 1 100px;padding:9px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-size:12px;">📧 メールでまとめて連絡</button><button type="button" id="mGroupSmsBtn" style="flex:1 1 100px;padding:9px;border-radius:6px;border:none;background:#2e7d5b;color:#fff;cursor:pointer;font-size:12px;">💬 SMSでまとめて連絡</button><button type="button" id="mGroupCopyBtn" style="flex:1 1 80px;padding:9px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;">📋 コピー</button></div>' : '')
-      + (canDelete ? '<button type="button" id="mCancelGroupBtn" style="margin-top:8px;width:100%;padding:9px;border-radius:6px;border:none;background:var(--danger);color:#fff;cursor:pointer;font-size:12px;">この案件の候補をすべて削除</button>' : '')
+      + (canDelete ? '<button type="button" id="mCancelGroupBtn" style="margin-top:8px;width:100%;padding:9px;border-radius:6px;border:none;background:var(--danger);color:#fff;cursor:pointer;font-size:12px;">この案件の候補をすべて' + (canDecideStatus() ? '閉じる' : '削除') + '</button>' : '')
       + '</div>';
     document.querySelectorAll('.cand-act').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1368,6 +1373,7 @@ function openModal(date, id, e) {
   };
 
   document.getElementById('mDelBtn').style.display = canDelete ? 'block' : 'none';
+  document.getElementById('mDelBtn').textContent = canDecideStatus() ? '閉じる（理由を残す）' : '削除';
   var canDec2 = canDecideStatus();
   document.getElementById('mPermitBtn').style.display = (canDec2 && st !== '許可' && st !== '確定') ? 'block' : 'none';
   document.getElementById('mDeclineBtn').style.display = (canDec2 && st !== '断り') ? 'block' : 'none';
@@ -1412,8 +1418,53 @@ function resetToKari() {
   setSlotStatus(p[0], p[1], '仮');
   closeModal();
 }
+// 【2026-12-19】候補を「理由つきで閉じる」: kari_yoyaku_closed へ退避してから一覧(kari_yoyaku_slots)から外す。
+//   一覧・Today・カレンダー・Gカレンダー・管理表からは消え、履歴だけ残る。
+var KARI_CLOSE_REASONS = { '1': '統合済み', '2': '別日に変更', '3': '辞退・不要', '4': 'その他' };
+function askCloseReason(label) {
+  var ans = prompt(label + ' を閉じます。理由の番号を入力してください\n1 統合済み（本物の案件が来た）\n2 別日に変更\n3 辞退・不要\n4 その他', '1');
+  if (ans === null) return null;
+  var r = KARI_CLOSE_REASONS[String(ans).trim()];
+  if (!r) { alert('1〜4の番号で入力してください'); return null; }
+  return r;
+}
+function buildCloseUpdates(updates, date, id, e, reason) {
+  var rec = {};
+  Object.keys(e || {}).forEach(function (k) { if (k !== 'kari_gcal_event_id') rec[k] = e[k]; });
+  rec.closedReason = reason;
+  rec.closedAt = Date.now();
+  rec.closedBy = currentUid || '';
+  updates['kari_yoyaku_closed/' + date + '/' + id] = rec;
+  updates['kari_yoyaku_slots/' + date + '/' + id] = null;
+}
+function closeSlot(date, id) {
+  var e = (allKariSlotsData[date] || {})[id];
+  if (!e) { alert('この候補は見つかりません（すでに閉じられたかもしれません）'); return; }
+  var reason = askCloseReason(date + ' ' + (e.start || '') + ' の候補');
+  if (!reason) return;
+  var updates = {};
+  buildCloseUpdates(updates, date, id, e, reason);
+  rawDb.ref('users/' + targetUserKey).update(updates)
+    .then(closeModal)
+    .catch(function (err) { alert('閉じられませんでした：' + err.message); });
+}
+function closeGroup(groupId) {
+  var reason = askCloseReason('この案件の候補すべて');
+  if (!reason) return;
+  var updates = {};
+  Object.keys(allKariSlotsData).forEach(function (d) {
+    Object.keys(allKariSlotsData[d] || {}).forEach(function (mid) {
+      var m = allKariSlotsData[d][mid];
+      if (m.candidate_group === groupId) buildCloseUpdates(updates, d, mid, m, reason);
+    });
+  });
+  rawDb.ref('users/' + targetUserKey).update(updates)
+    .then(closeModal)
+    .catch(function (err) { alert('閉じられませんでした：' + err.message); });
+}
 // 候補日を1件だけ削除（同じ案件の他の候補日は残す）
 function deleteCandidate(date, id) {
+  if (canDecideStatus()) { closeSlot(date, id); return; }
   if (!confirm(date + ' のこの候補を削除しますか？（他の候補日は残ります）')) return;
   slotsRootRef().child(date + '/' + id).remove()
     .then(closeModal)
@@ -1422,6 +1473,7 @@ function deleteCandidate(date, id) {
 // 同じ案件(candidate_group)の候補日をすべて削除（申込み側の「この案件ごとキャンセル」用）
 function cancelGroup(groupId) {
   if (!groupId) return;
+  if (canDecideStatus()) { closeGroup(groupId); return; }
   if (!confirm('この案件の候補日をすべて削除しますか？（元に戻せません）')) return;
   var updates = {};
   Object.keys(allKariSlotsData).forEach(function (d) {
@@ -1534,6 +1586,7 @@ function closeModal() {
 }
 function deleteCurrentSlot() {
   if (!currentModalPath) return;
+  if (canDecideStatus()) { var pp = currentModalPath.split('/'); closeSlot(pp[0], pp[1]); return; }
   if (!confirm('この仮予約を削除しますか？')) return;
   slotsRootRef().child(currentModalPath).remove()
     .then(closeModal)
