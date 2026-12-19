@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-19-003 -->
-<!-- 【2026-12-19 v003】仮予約モーダルに「この候補を閉じる（理由を残す）」を追加(統合済み/別日に変更/辞退・不要/その他) -->
+<!-- VERSION: 2026-12-19-004 -->
+<!-- 【2026-12-19 v004】仮予約モーダルのボタン文言を「この候補を消す」に変更 -->
+<!-- 【2026-12-19 v003】仮予約モーダルに「この候補を消す」を追加(統合済み/別日に変更/辞退・不要/その他) -->
 <!-- 【2026-12-19 v002】画面左上のバージョン表示を更新(右下の重複表示は廃止) -->
 <!-- 【2026-12-19】施工日が空のメール案件(✉)でも、下見日(obj.date)が入っていれば「施工日なし」の一番下ではなく、その日付の位置に並べて表示する -->
 <!-- 【2026-12-05】メール案件の✉マークを、邸名の前から区分(新/リ)の列へ移動 -->
@@ -131,7 +132,7 @@ tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-12-19-003</span>
+<span style="font-size:10px;color:#aaa;">v2026-12-19-004</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
 <div class="filter-panel">
@@ -327,7 +328,7 @@ function sendGroupReplyToday(groupId){
 }
 // 【2026-12-19】仮予約の候補を「理由つきで閉じる」: kari_yoyaku_closedへ退避してから一覧から外す(Gカレンダー・管理表の仮予定も自動で消える)
 function kariCloseSlot(date,id,ev,SLOTS,done){
-  var r=prompt(date+' '+(ev.start||'')+' の候補を閉じます。理由の番号を入力してください\n1 統合済み（本物の案件が来た）\n2 別日に変更\n3 辞退・不要\n4 その他','1');
+  var r=prompt(date+' '+(ev.start||'')+' の候補を消します。理由の番号を入力してください\n1 統合済み（本物の案件が来た）\n2 別日に変更\n3 辞退・不要\n4 その他','1');
   if(r===null)return;
   var reason={'1':'統合済み','2':'別日に変更','3':'辞退・不要','4':'その他'}[String(r).trim()];
   if(!reason){alert('1〜4の番号で入力してください');return;}
@@ -335,7 +336,7 @@ function kariCloseSlot(date,id,ev,SLOTS,done){
   Object.keys(cur).forEach(function(k){if(k!=='kari_gcal_event_id')rec[k]=cur[k];});
   rec.closedReason=reason;rec.closedAt=Date.now();
   var u={};u['kari_yoyaku_closed/'+date+'/'+id]=rec;u['kari_yoyaku_slots/'+date+'/'+id]=null;
-  database.ref().update(u).then(done).catch(function(e){alert('閉じられませんでした：'+e.message);});
+  database.ref().update(u).then(done).catch(function(e){alert('消せませんでした：'+e.message);});
 }
 function openKariModalToday(ev){
   var sb=kariStatusBadge(ev.status);
@@ -364,7 +365,7 @@ function openKariModalToday(ev){
   if(ev.email) html+='<button id="kariMailBtn" style="flex:1;padding:11px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:#4f8ef7;color:#fff;cursor:pointer;">📧 メールで連絡</button>';
   if(ev.tel) html+='<button id="kariSmsBtn" style="flex:1;padding:11px;border-radius:8px;border:none;font-size:14px;font-weight:600;background:#2e7d5b;color:#fff;cursor:pointer;">💬 SMSで連絡</button>';
   if(ev.email||ev.tel) html+='<button id="kariCopyBtn" style="flex:1;padding:11px;border-radius:8px;border:1px solid #ccc;font-size:13px;font-weight:600;background:#fff;color:#333;cursor:pointer;">📋 本文をコピー</button>';
-  html+='</div><button id="kariCloseBtn" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #dc3545;background:#fff;color:#dc3545;font-size:13px;font-weight:600;cursor:pointer;">この候補を閉じる（理由を残す）</button>';
+  html+='</div><button id="kariCloseBtn" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #dc3545;background:#fff;color:#dc3545;font-size:13px;font-weight:600;cursor:pointer;">この候補を消す</button>';
   document.getElementById('modal-body').innerHTML=html;
   document.getElementById('modal-overlay').style.display='block';
   document.getElementById('modal-close').onclick=function(){document.getElementById('modal-overlay').style.display='none';};
