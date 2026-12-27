@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-19-004 -->
+<!-- VERSION: 2026-12-27-001 -->
+<!-- 【2026-12-27 v001】Macの「PDFの取り込み」に問題がある時は、画面上部に赤い警告を出す(users/{userKey}/ingest_status) -->
 <!-- 【2026-12-19 v004】仮予約モーダルのボタン文言を「この候補を消す」に変更 -->
 <!-- 【2026-12-19 v003】仮予約モーダルに「この候補を消す」を追加(統合済み/別日に変更/辞退・不要/その他) -->
 <!-- 【2026-12-19 v002】画面左上のバージョン表示を更新(右下の重複表示は廃止) -->
@@ -132,9 +133,10 @@ tr.visit-check-row td:nth-child(-n+2){background-color:#ffecb3;box-shadow:inset 
 <a href="index.html" class="top-link">◀ トップ</a>
 <h3>📋 案件管理リスト</h3>
 <span id="pendingBadge" style="display:none;font-size:12px;font-weight:700;color:#e65100;"></span>
-<span style="font-size:10px;color:#aaa;">v2026-12-19-004</span>
+<span style="font-size:10px;color:#aaa;">v2026-12-27-001</span>
 <div class="search-box"><span style="font-weight:bold;color:#555;">🔍</span><input type="text" id="searchInput" placeholder="テキスト検索..." /></div>
 </div>
+<div id="ingestWarn" style="display:none;margin:4px 8px;padding:8px 12px;border-radius:6px;background:#fdecea;border:1px solid #c62828;color:#b71c1c;font-size:13px;font-weight:600;white-space:pre-line;cursor:pointer;"></div>
 <div class="filter-panel">
 <div class="filter-row"><span class="filter-label">📅 期間</span><div class="date-area"><input type="date" id="dateFrom" /><span>〜</span><input type="date" id="dateTo" /><button class="sm-btn" id="dateToday">今日</button><button class="sm-btn" id="dateWeek">1週間</button><button class="sm-btn" id="dateMonth">1ヶ月</button><button class="sm-btn" id="dateFuture">今日以降</button><button class="sm-btn" id="dateClear">全期間</button></div><div class="filter-checks"><label><input type="checkbox" id="chkSekou" checked> 施工日</label><label><input type="checkbox" id="chkShitami"> 下見日</label><label><input type="checkbox" id="chkYotei"> 下見予定日</label><label><input type="checkbox" id="chkAiYotei"> AI予定</label></div></div>
 <div class="filter-row"><span class="filter-label">📌 状態</span><div class="filter-checks" id="statusFilters"></div><button class="kanryo-toggle" id="kanryoToggle">完了も表示</button>&nbsp;<button class="nosekou-toggle" id="nosekouToggle">✔ 施工日なし表示</button>&nbsp;<button class="contact-toggle" id="contactToggle">📞 連絡必要のみ</button>&nbsp;<button class="visited-toggle" id="visitedToggle">🚗 下見完了を非表示</button></div>
@@ -178,6 +180,31 @@ function showMapPopup(e, normalUrl, addr){
 var firebaseConfig={apiKey:"AIzaSyDznSykpSebsejNdQtpOgfORuzZSoW3_fs",authDomain:"project-6745138395263517914.firebaseapp.com",databaseURL:"https://project-6745138395263517914-default-rtdb.firebaseio.com",projectId:"project-6745138395263517914",storageBucket:"project-6745138395263517914.firebasestorage.app",messagingSenderId:"1054295910908",appId:"1:1054295910908:web:4072df05bd90bbdc896a79"};
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
 var database=scopedDatabase(firebase.database());
+// 【2026-12-27】Macの取り込み(genba_ingest.py)が失敗・停止した時に知らせる。タップで一時的に閉じる
+(function(){
+  var st=null,box=document.getElementById('ingestWarn');
+  if(!box)return;
+  box.onclick=function(){box.style.display='none';};
+  function draw(){
+    var lines=[];
+    if(st&&st.startedAt&&st.startedAt>(st.finishedAt||0)&&Date.now()-st.startedAt>20*60*1000){
+      lines.push('MacのPDF取り込みが途中で止まっています');
+    }else if(st&&st.problems){
+      var list=Object.keys(st.problems).map(function(k){return st.problems[k];});
+      if(list.length){
+        lines.push('PDFの取り込みに問題があります（'+list.length+'件）');
+        lines=lines.concat(list.slice(0,3));
+      }
+    }
+    if(!lines.length){box.style.display='none';return;}
+    var at=new Date(st.finishedAt>=st.startedAt?st.finishedAt:st.startedAt);
+    lines[0]+='  '+(at.getMonth()+1)+'/'+at.getDate()+' '+at.getHours()+':'+('0'+at.getMinutes()).slice(-2);
+    box.textContent=lines.join('\n');
+    box.style.display='block';
+  }
+  database.ref('ingest_status').on('value',function(s){st=s.val();draw();},function(){});
+  setInterval(draw,5*60*1000);
+})();
 
 // 認証はlogin.html/viewer.htmlで完了済み（トークン方式）。ここでの匿名ログインは行わない。
 

@@ -1,9 +1,9 @@
-<!-- VERSION: 2026-12-18 v5 (古いMacを手放す前の初期化の手順を追加。「要確認」が残る行は下の6を参照) -->
+<!-- VERSION: 2026-12-27 v6 (取得PDFの自動取り込みの作り直しを反映。「要確認」が残る行は下の6を参照) -->
 
 # 現場システム 復旧説明書 (SYSTEM.md)
 
 **この1枚だけ読めば、Mac買い替え・故障・緊急時に「何がどこで動いていて、どう戻すか」が分かる状態を保つ。**
-最終更新: 2026-12-18 (v5)
+最終更新: 2026-12-27 (v6)
 
 ---
 
@@ -54,7 +54,7 @@
 | 機能 | 役割 | 区分 | ソース置き場 | 壊れたら | 引っ越し時 |
 |---|---|---|---|---|---|
 | **SF Report Probe**(自作Chrome拡張) | SFレポートの自動取り込み(平日日中15分おき)、BOX自動取得(前日17:00・当日7:45) | **C** | Macのデスクトップ `sf-report-probe` フォルダ(パッケージ化されていない拡張) | Chromeの拡張機能画面で読み込み直す。拡張のタブ(SFレポート・admin.html)は閉じない | **フォルダごと移し、新しいChromeで「パッケージ化されていない拡張」として読み込み。SFにログイン** |
-| 取得PDFの自動取り込み (`genba_ingest.py`) | 落ちたBOXファイルをPDF化してFirebaseの案件ファイルへ | **B** | Macの `~/genba_tools/` | `ingest_log.txt` を見る | `~/genba_tools` を移し、定期実行(launchd)を再設定 |
+| 取得PDFの自動取り込み (`genba_ingest.py`) | 落ちたBOXファイルを `~/現場元データ/_inbox` へ移してPDF化し、Firebaseの案件ファイルへ。BOXの中身が変わった版は「_更新月日-時分」の名前で送る。状態は `~/fb-upload/ingest-status.js` で書き、問題があれば案件画面に赤い警告とMacの通知を出す | **B** | Macの `~/genba_tools/` | 案件画面の赤い警告と `ingest_log.txt` を見る | `~/genba_tools` を移し、定期実行(launchd)を再設定 |
 | 手配→現場フォルダ→Goodnotes用PDF (`genba.py`, `build_site_pdf.py`) | 手配ページ・現場ページ・BOXからGoodnotes用PDFを作る(Chrome操作はClaude in Chrome) | **B + C** | `~/genba_tools/`、手順書 `HAIKU手順.md` | 手順書どおりに再実行。失敗した手配は `失敗.txt` に記録される | `~/genba_tools` を移す。**Chromeのダウンロード先を iCloud「goodnotesに入れる用」に設定**。Ghostscript が必要 |
 | 地番照合 (`takara.py`) | 取り込み済みデータの地番を照合して書き込む | **B** | `~/genba_tools/`、手順書 `TAKARA手順.md` | 手順書どおり。ログイン画面が出たら止める | 同上 |
 | PDFのFirebase送信 (`~/fb-upload/upload-pdfs.js`, `run.sh`) | iCloud「goodnotesに入れる用」のPDFをFirebase Storageへ送る | **B** | Macの `~/fb-upload`(Node.js)。設定は `config.json`(利用者キー、DB、バケット) | `uploaded-log.json` で送信済みを確認。重複送信は記録で防ぐ | **`~/fb-upload` を移し、`npm install`。`serviceAccount.json` は再発行(3-3)。状態ファイルも必ず移す** |
