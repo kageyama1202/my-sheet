@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- VERSION: 2026-12-05-001 -->
+<!-- VERSION: 2026-12-28-001 -->
+<!-- 【2026-12-28】仮予約から引き継いだ情報(kariMerged)を、CSV取込とメール案件の統合で消さないようにした。左上にバージョン表示 -->
 <!-- 【2026-12-05】メール案件(mailDerived)をSF案件へ統合する機能を追加。邸名・区分・住所が一致するSF案件を「統合候補」として一覧し、確認ボタンを押したものだけ統合する(メール案件のメモ・順番・日時・注目/連絡必要・行動根拠をSF案件へ引き継ぎ、メール案件は過去案件(app_archive)へ退避してapp_tasksから外す。assignedCase/SMSの紐付けも付け替え、同じ現場の後続メールで重複案件を作らないよう mail_ingest/merged に目印を残す)。SF取込の保存後と画面を開いたときに自動で候補を探す -->
 <html lang="ja">
 <head>
@@ -30,6 +31,7 @@
   </style>
 </head>
 <body>
+<div style="position:fixed;left:6px;top:2px;font-size:10px;color:#999;z-index:99999;pointer-events:none;">admin.html v2026-12-28-001</div>
   <div class="box">
     <a href="index.html" class="top-link">◀ トップメニュー</a>
     <div id="authStatus">🔐 認証中...</div>
@@ -136,7 +138,7 @@
       return id;
     }
 
-    var LOCAL_FIELDS=['localStatus','date','time','order','emailSent','finalReport','memo','seqNo'];
+    var LOCAL_FIELDS=['kariMerged','localStatus','date','time','order','emailSent','finalReport','memo','seqNo'];
 
     function extractLocal(obj){
       var out={};
@@ -682,7 +684,7 @@
         var base='app_tasks/'+sfKey+'/';
         function empty(v){return v===undefined||v===null||v===''||v===false;}
         // メール案件 → SF案件へ、SF側が空のものだけ引き継ぐ
-        ['date','time','order','emailSent','finalReport','seqNo'].forEach(function(f){
+        ['date','time','order','emailSent','finalReport','seqNo','kariMerged'].forEach(function(f){
           if(!empty(mo[f])&&empty(so[f]))u[base+f]=mo[f];
         });
         if(!empty(mo.memo)){

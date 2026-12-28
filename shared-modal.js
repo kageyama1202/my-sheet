@@ -1,12 +1,13 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-17-003
+// VERSION: 2026-12-28-001
+// 【2026-12-28】仮予約と同じ案件の統合を追加。同じ日時の相手が仮予約だけの時はチェックを付けて統合できる／右の下見予定一覧の仮予約に「統合」ボタン／担当者・電話・メール・メモは案件に引き継ぐ(app_tasks/{key}/kariMerged)／閉じた仮予約は「統合済み」で kari_yoyaku_closed に残る／モーダル左上にバージョン表示
 // 【2026-12-17 v003】「PDFも見せる」は、pdf-noteの「📤 書き出し」で作った書き込み入りPDFが出る、という表示に変更
 // 【2026-12-17 v002】施工者用URLの画面に「📄 PDFも見せる」のチェックを追加(初期値OFF。ONにすると、この案件のPDFも共有ページに出る)
 // 【2026-12-17】案件モーダルの地図リンクで「中精度」の座標も使う(以前は地番一致・高精度だけ)
 // 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-17-003";
+var MODAL_JS_VERSION = "2026-12-28-001";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -125,7 +126,8 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     msg._t = setTimeout(function(){ msg.style.display = 'none'; }, 1500);
   }
 
-  var html = '<div class="modal-header-info">';
+  var html = '<div style="font-size:10px;color:#999;text-align:left;margin-bottom:2px;">モーダル v' + MODAL_JS_VERSION + '</div>';
+  html += '<div class="modal-header-info">';
   html += '<div class="modal-date-row">🔨 '+sekouStr+' | 📋 '+shitamiStr+' | 📅 '+yoteiStr+'</div>';
   html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button> <button id="modal-share-btn" class="modal-copy-btn" style="background:#e0f7fa;border-color:#00838f;color:#006064;font-weight:bold;">🔗 施工者用URL</button></div></div>';
 
@@ -188,6 +190,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   html += '<label><input type="checkbox" id="modal-finalReport"'+(obj.finalReport?' checked':'')+'> 📋 最終報告完了</label></div>';
   html += '</div>';
 
+  html += '<div id="modal-kari-merged"></div>';
   html += '<div class="modal-section"><h4 class="green">📅 下見スケジュール</h4>';
 
   // 📞 連絡区分（こちらから連絡して決定 ／ 先方にて日時指定あり）※排他選択・即時保存・解除可
@@ -634,14 +637,223 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   // 警告ボックスに表示する（ブロックはしない。既に保存済みの状態を後から知らせるだけ）。
   // ★2026-11-12追加★ 選択中の予定日の下見予定を「順→時間」の順に一覧表示する(この案件は黄色でハイライト)。
   // 他案件はglobalTasks、仮予約/確定はkariSlots(あれば)から。この案件は入力欄の現在値(未保存の選択直後も反映)を使う。
+  // ★2026-12-28追加★ 仮予約との統合
+  var ownKari = null; // このモーダルで読み直した仮予約(どの画面から開いても同じように使える)
+  function pageKari() {
+    return (typeof kariSlots !== 'undefined') ? kariSlots
+         : (typeof kariSlotsCache !== 'undefined') ? kariSlotsCache
+         : null;
+  }
+  function currentKari() { return ownKari || pageKari(); }
+  function isReadOnlyModal() {
+    var n = document.getElementById('readonly-note');
+    return !!(n && n.style.display === 'block');
+  }
+  function renderKariMerged() {
+    var box = document.getElementById('modal-kari-merged');
+    if (!box) return;
+    var m = obj.kariMerged || {};
+    var ids = Object.keys(m);
+    if (!ids.length) { box.innerHTML = ''; return; }
+    var h = '<div class="modal-section"><h4 style="color:#e65100;">🟠 仮予約からの引き継ぎ</h4>';
+    ids.forEach(function (id) {
+      var e = m[id] || {};
+      h += '<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">';
+      h += escHtmlModal((e.date || '') + ' ' + (e.start || '') + ' ' + (e.case_name || ''));
+      if (e.tantou) h += '<br>担当: ' + escHtmlModal(e.tantou);
+      if (e.tel) h += '<br>電話: <a href="tel:' + escHtmlModal(e.tel) + '">' + escHtmlModal(e.tel) + '</a>';
+      if (e.email) h += '<br>メール: <a href="mailto:' + escHtmlModal(e.email) + '">' + escHtmlModal(e.email) + '</a>';
+      if (e.memo) h += '<br>メモ: ' + escHtmlModal(e.memo).replace(/\n/g, '<br>');
+      if (/^https?:\/\//i.test(e.attachment_url || '')) h += '<br>添付: <a href="' + escHtmlModal(e.attachment_url) + '" target="_blank">' + escHtmlModal(e.attachment_name || '開く') + '</a>';
+      h += '</div>';
+    });
+    box.innerHTML = h + '</div>';
+  }
+  function setScheduleInputs(d, t) {
+    var dEl = document.getElementById('modal-date');
+    var tEl = document.getElementById('modal-time');
+    if (dEl) dEl.value = d || '';
+    if (tEl) {
+      if (t && !Array.prototype.some.call(tEl.options, function (o) { return o.value === t; })) {
+        tEl.add(new Option(t, t));
+      }
+      tEl.value = t || '';
+    }
+  }
+  function kariIdsAt(d, t) {
+    var day = (currentKari() || {})[d] || {};
+    var tm = timeToMinutesModal(t);
+    return Object.keys(day).filter(function (id) {
+      var e = day[id];
+      return e && e.start && timeToMinutesModal(e.start) === tm;
+    });
+  }
+  // 同じ日時の相手が仮予約だけなら統合画面を出して true。本物の案件がいる時は false(従来どおりブロック)
+  function offerMergeForConflict(d, t, revert) {
+    if (!d || !t || isReadOnlyModal()) return false;
+    if (findConflictsModal(d, t, key, globalTasks, null).exact.length) return false;
+    var ids = kariIdsAt(d, t);
+    if (!ids.length) return false;
+    openMergeDialog(d, ids, [t], revert);
+    return true;
+  }
+  function openMergeDialog(d, ids, timeChoices, onCancel) {
+    var day = (currentKari() || {})[d] || {};
+    var old = document.getElementById('kari-merge-overlay');
+    if (old) old.parentNode.removeChild(old);
+    var ov = document.createElement('div');
+    ov.id = 'kari-merge-overlay';
+    ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;';
+    var groups = {};
+    var warns = [];
+    var h = '<div style="background:#fff;color:#222;border-radius:10px;padding:16px;max-width:440px;width:100%;max-height:90vh;overflow:auto;box-sizing:border-box;font-size:14px;text-align:left;">';
+    h += '<div style="font-weight:bold;margin-bottom:8px;">仮予約の統合（' + escHtmlModal(d) + '）</div>';
+    ids.forEach(function (id) {
+      var e = day[id] || {};
+      if (e.candidate_group) groups[e.candidate_group] = true;
+      if ((e.status || '仮') === '仮') warns.push('この仮予約には、まだ可否を回答していません。');
+      else if ((e.status === '許可' || e.status === '断り') && !e.replied) warns.push('この仮予約の回答は、まだ送信していません。');
+      if (e.status === '断り') warns.push('この仮予約は「対応不可」になっています。');
+      h += '<label style="display:block;border:1px solid #ef6c00;background:#fff3e0;border-radius:6px;padding:8px;margin-bottom:6px;cursor:pointer;">';
+      h += '<input type="checkbox" class="km-slot" value="' + escHtmlModal(id) + '"> <b>この案件と同じなので統合する</b><br>';
+      h += escHtmlModal((e.start || '--:--') + ' ' + (e.case_name || '(名称なし)') + (e.tantou ? '（' + e.tantou + '）' : '') + (e.area ? '【' + e.area + '】' : ''));
+      h += '</label>';
+    });
+    if (timeChoices.length > 1) {
+      h += '<div style="margin:8px 0;">残す時間: ';
+      timeChoices.forEach(function (t, i) {
+        h += '<label style="margin-right:12px;"><input type="radio" name="km-time" value="' + escHtmlModal(t) + '"' + (i === 0 ? ' checked' : '') + '> ' + escHtmlModal(t || '未定') + (i === 0 ? '（仮予約）' : '（この案件）') + '</label>';
+      });
+      h += '</div>';
+    }
+    var others = [];
+    var all = currentKari() || {};
+    Object.keys(all).forEach(function (od) {
+      Object.keys(all[od] || {}).forEach(function (oid) {
+        var e = all[od][oid];
+        if (e && groups[e.candidate_group] && !(od === d && ids.indexOf(oid) >= 0)) others.push(od + ' ' + (e.start || ''));
+      });
+    });
+    h += '<label style="display:block;margin:8px 0;"><input type="checkbox" id="km-copy" checked> 担当者・電話・メール・メモを案件に引き継ぐ</label>';
+    if (others.length) h += '<label style="display:block;margin:8px 0;"><input type="checkbox" id="km-others"> 同じ申し込みの他の候補も閉じる（' + escHtmlModal(others.sort().join('、')) + '）</label>';
+    warns.filter(function (w, i) { return warns.indexOf(w) === i; }).forEach(function (w) {
+      h += '<div style="color:#c62828;font-size:12px;">⚠ ' + escHtmlModal(w) + '</div>';
+    });
+    h += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">';
+    h += '<button type="button" id="km-cancel" style="padding:8px 16px;border:1px solid #aaa;border-radius:6px;background:#f5f5f5;cursor:pointer;">やめる</button>';
+    h += '<button type="button" id="km-ok" disabled style="padding:8px 16px;border:none;border-radius:6px;background:#1a73e8;color:#fff;font-weight:bold;opacity:.4;">統合する</button>';
+    h += '</div></div>';
+    ov.innerHTML = h;
+    document.body.appendChild(ov);
+    var okBtn = ov.querySelector('#km-ok');
+    var boxes = Array.prototype.slice.call(ov.querySelectorAll('.km-slot'));
+    // 時間の重複から開いた時は、同じ時間の仮予約すべてにチェックが必要(残すと同じ時間に2件になるため)
+    boxes.forEach(function (b) {
+      b.addEventListener('change', function () {
+        var ok = boxes.every(function (x) { return x.checked; });
+        okBtn.disabled = !ok;
+        okBtn.style.opacity = ok ? '1' : '.4';
+        okBtn.style.cursor = ok ? 'pointer' : 'default';
+      });
+    });
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    ov.querySelector('#km-cancel').addEventListener('click', function () { close(); if (onCancel) onCancel(); });
+    okBtn.addEventListener('click', function () {
+      var r = ov.querySelector('input[name="km-time"]:checked');
+      var othersEl = ov.querySelector('#km-others');
+      okBtn.disabled = true;
+      doMerge(d, ids, r ? r.value : timeChoices[0], ov.querySelector('#km-copy').checked, !!(othersEl && othersEl.checked))
+        .then(close)
+        .catch(function (err) {
+          close();
+          if (onCancel) onCancel();
+          alert('統合できませんでした：' + err.message);
+        });
+    });
+  }
+  function doMerge(d, ids, time, copy, withOthers) {
+    return firebaseDB.ref('kari_yoyaku_slots').once('value').then(function (snap) {
+      var all = snap.val() || {};
+      var targets = ids.map(function (id) {
+        var e = (all[d] || {})[id];
+        if (!e) throw new Error('仮予約が見つかりません（すでに消されたかもしれません）');
+        return { date: d, id: id, e: e };
+      });
+      if (time) {
+        var clash = findConflictsModal(d, time, key, globalTasks, null).exact;
+        Object.keys(all[d] || {}).forEach(function (oid) {
+          var e = all[d][oid];
+          if (ids.indexOf(oid) < 0 && e && e.start && timeToMinutesModal(e.start) === timeToMinutesModal(time)) clash.push(e.start + ' 仮予約：' + (e.case_name || ''));
+        });
+        if (clash.length) throw new Error('同じ日時に別の予定があります：' + clash.join('、'));
+      }
+      if (withOthers) {
+        var groups = {};
+        targets.forEach(function (x) { if (x.e.candidate_group) groups[x.e.candidate_group] = true; });
+        Object.keys(all).forEach(function (od) {
+          Object.keys(all[od] || {}).forEach(function (oid) {
+            var e = all[od][oid];
+            if (e && groups[e.candidate_group] && !(od === d && ids.indexOf(oid) >= 0)) targets.push({ date: od, id: oid, e: e });
+          });
+        });
+      }
+      var now = Date.now();
+      var user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      var u = {}, copied = {};
+      targets.forEach(function (x) {
+        var rec = {};
+        Object.keys(x.e).forEach(function (k) { if (k !== 'kari_gcal_event_id') rec[k] = x.e[k]; });
+        rec.closedReason = '統合済み';
+        rec.closedAt = now;
+        rec.closedBy = user ? user.uid : '';
+        rec.mergedTo = key;
+        u['kari_yoyaku_closed/' + x.date + '/' + x.id] = rec;
+        u['kari_yoyaku_slots/' + x.date + '/' + x.id] = null;
+        if (copy && ids.indexOf(x.id) >= 0) {
+          var c = { date: x.date, mergedAt: now };
+          ['start', 'case_name', 'tantou', 'tel', 'email', 'memo', 'area', 'attachment_url', 'attachment_name'].forEach(function (f) {
+            if (x.e[f]) c[f] = x.e[f];
+          });
+          copied[x.id] = c;
+          u['app_tasks/' + key + '/kariMerged/' + x.id] = c;
+        }
+      });
+      u['app_tasks/' + key + '/date'] = d;
+      u['app_tasks/' + key + '/time'] = time || '';
+      return firebaseDB.ref().update(u).then(function () {
+        globalTasks[key].date = d;
+        globalTasks[key].time = time || '';
+        var m = {};
+        Object.keys(globalTasks[key].kariMerged || {}).forEach(function (k) { m[k] = globalTasks[key].kariMerged[k]; });
+        Object.keys(copied).forEach(function (k) { m[k] = copied[k]; });
+        globalTasks[key].kariMerged = m;
+        obj.date = d; obj.time = time || ''; obj.kariMerged = m;
+        if (fullData) { fullData.app_tasks = globalTasks; localStorage.setItem(modalAppDataKey(), JSON.stringify(fullData)); }
+        [ownKari, pageKari()].forEach(function (store) {
+          if (!store) return;
+          targets.forEach(function (x) { if (store[x.date]) delete store[x.date][x.id]; });
+        });
+        setScheduleInputs(d, time);
+        var hdr = document.querySelector('.modal-date-row');
+        if (hdr) hdr.innerHTML = '🔨 ' + sekouStr + ' | 📋 ' + shitamiStr + ' | 📅 ' + escHtmlModal(d);
+        renderKariMerged();
+        checkTimeConflict();
+        showSavedMsg();
+        if (typeof onSaveCallback === 'function') onSaveCallback();
+        if (typeof renderPendingBadge === 'function') renderPendingBadge();
+      });
+    });
+  }
   function renderDayList() {
     var box = document.getElementById('modal-day-list');
     if (!box) return;
+    box.setAttribute('data-key', key);
     var d = document.getElementById('modal-date').value;
     if (!d) {
       box.innerHTML = '<div style="color:#888;">📅 予定日を入れると、その日の下見予定がここに表示されます</div>';
       return;
     }
+    box.setAttribute('data-key', key);
     var selfOrderRaw = parseInt(document.getElementById('modal-order').value, 10);
     var items = [{
       self: true,
@@ -667,15 +879,14 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
         mark: o.shitamiVisited ? '✅' : ''
       });
     });
-    var kariData = (typeof kariSlots !== 'undefined') ? kariSlots
-                  : (typeof kariSlotsCache !== 'undefined') ? kariSlotsCache
-                  : null;
+    var kariData = currentKari();
     if (kariData && kariData[d]) {
       Object.keys(kariData[d]).forEach(function (kid) {
         var e = kariData[d][kid];
         if (!e) return;
         items.push({
           self: false, order: null, time: e.start || '',
+          kariId: (e.status === '断り') ? '' : kid,
           name: (e.case_name || '(名称なし)') + (e.tantou ? '（' + e.tantou + '）' : ''),
           area: e.area || '', note: '',
           mark: e.status === '確定' ? '✅確定' : '🟠仮'
@@ -697,11 +908,23 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
       h += '<span style="display:inline-block;min-width:42px;color:#555;">' + (it.time ? escHtmlModal(it.time) : '--:--') + '</span> ';
       h += (it.mark ? escHtmlModal(it.mark) + ' ' : '') + escHtmlModal(it.name) + (it.area ? '<span style="color:#888;font-weight:normal;">【' + escHtmlModal(it.area) + '】</span>' : '');
       if (it.self) h += ' <span style="color:#e65100;">◀この案件</span>';
+      if (it.kariId && !isReadOnlyModal()) h += ' <button type="button" class="km-merge-btn" data-id="' + escHtmlModal(it.kariId) + '" style="font-size:11px;padding:2px 8px;border:1px solid #ef6c00;border-radius:4px;background:#fff;color:#e65100;font-weight:bold;cursor:pointer;">統合</button>';
       if (it.note) h += '<div style="color:#8d6e63;font-size:11px;font-weight:normal;">📝 ' + escHtmlModal(it.note) + '</div>';
       h += '</div>';
     });
     if (items.length === 1) h += '<div style="color:#888;margin-top:4px;">この日は他の予定はありません</div>';
     box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.km-merge-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var e = ((currentKari() || {})[d] || {})[id];
+        if (!e) return;
+        var mine = document.getElementById('modal-time').value || '';
+        var choices = [e.start || mine];
+        if (e.start && mine && mine !== e.start) choices.push(mine);
+        openMergeDialog(d, [id], choices, null);
+      });
+    });
   }
   function checkTimeConflict() {
     renderDayList();
@@ -710,9 +933,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     var d = document.getElementById('modal-date').value;
     var t = document.getElementById('modal-time').value;
     if (!d || !t) { warnBox.style.display = 'none'; return; }
-    var kariData = (typeof kariSlots !== 'undefined') ? kariSlots
-                  : (typeof kariSlotsCache !== 'undefined') ? kariSlotsCache
-                  : null;
+    var kariData = currentKari();
     var res = findConflictsModal(d, t, key, globalTasks, kariData);
     var msgs = [];
     if (res.exact.length) msgs.push('⚠ 同じ日時（'+d+' '+t+'）に他の予定があります：'+res.exact.join('、'));
@@ -721,14 +942,21 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     else { warnBox.style.display = 'none'; }
   }
   checkTimeConflict();
+  renderKariMerged();
+  firebaseDB.ref('kari_yoyaku_slots').once('value').then(function (snap) {
+    ownKari = snap.val() || {};
+    // 別の案件に開き直した後に届いた分は描かない
+    var box = document.getElementById('modal-day-list');
+    if (box && box.getAttribute('data-key') === key) checkTimeConflict();
+  }).catch(function (e) { console.warn('kari_yoyaku_slots取得失敗', e); });
   document.getElementById('modal-date').addEventListener('change', function(){
     var newDate = this.value;
     var t = document.getElementById('modal-time').value;
-    var kariData = (typeof kariSlots !== 'undefined') ? kariSlots
-                  : (typeof kariSlotsCache !== 'undefined') ? kariSlotsCache
-                  : null;
+    var kariData = currentKari();
     var res = findConflictsModal(newDate, t, key, globalTasks, kariData);
     if (res.exact.length) {
+      var dateEl = this;
+      if (offerMergeForConflict(newDate, t, function(){ dateEl.value = obj.date || ''; checkTimeConflict(); })) return;
       // 同時刻の予定が既にある場合は変更不可。入力前の日付に戻す。
       alert('⚠ 同じ日時に他の予定があります：\n' + res.exact.join('\n') + '\n\nこの日時には変更できません。別の日時を選んでください。');
       this.value = obj.date || '';
@@ -765,11 +993,11 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   document.getElementById('modal-time').addEventListener('change', function(){
     var newTime = this.value;
     var d = document.getElementById('modal-date').value;
-    var kariData = (typeof kariSlots !== 'undefined') ? kariSlots
-                  : (typeof kariSlotsCache !== 'undefined') ? kariSlotsCache
-                  : null;
+    var kariData = currentKari();
     var res = findConflictsModal(d, newTime, key, globalTasks, kariData);
     if (res.exact.length) {
+      var timeEl = this;
+      if (offerMergeForConflict(d, newTime, function(){ timeEl.value = obj.time || ''; checkTimeConflict(); })) return;
       // 同時刻の予定が既にある場合は変更不可。入力前の時間に戻す。
       alert('⚠ 同じ日時に他の予定があります：\n' + res.exact.join('\n') + '\n\nこの時間には変更できません。別の時間を選んでください。');
       this.value = obj.time || '';
