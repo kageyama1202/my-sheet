@@ -1,9 +1,9 @@
-<!-- VERSION: 2026-12-27 v6 (取得PDFの自動取り込みの作り直しを反映。「要確認」が残る行は下の6を参照) -->
+<!-- VERSION: 2026-12-29 v7 (撮影を案件モーダル→現場カメラアプリに一本化。ウェブ版カメラ廃止) -->
 
 # 現場システム 復旧説明書 (SYSTEM.md)
 
 **この1枚だけ読めば、Mac買い替え・故障・緊急時に「何がどこで動いていて、どう戻すか」が分かる状態を保つ。**
-最終更新: 2026-12-27 (v6)
+最終更新: 2026-12-29 (v7)
 
 ---
 
@@ -67,10 +67,11 @@
 
 | 機能 | 役割 | 区分 | ソース置き場 | 壊れたら | 引っ越し時 |
 |---|---|---|---|---|---|
-| genba-camera.html | 現場名・日時・住所を焼き込む撮影Webアプリ | A | リポジトリ | 前の版へ戻す | なし |
-| **現場カメラ(iPadアプリ)** | 同上のネイティブ版(SwiftUI)。無料署名は7日で失効 | **B** | Macの `~/Documents/GenbaCamera`(Xcodeプロジェクト)。差し替えるのは `ContentView.swift` と `CameraController.swift` の2つだけ | iPadをMacにつなぎ `bash ~/genba_tools/reinstall_camera.sh --force` | **フォルダを移し、Xcodeに同じApple IDでサインイン。`~/genba_tools/reinstall_camera.sh` の中の端末IDは、新しい環境でiPadをつないで確認(スクリプトの先頭の UDID)** |
+| ~~genba-camera.html~~ (2026-12-29廃止) | 旧ウェブ版カメラ。どこからもリンクしていない(ファイルは残置) | A | リポジトリ | 対象外 | なし |
+| **現場カメラ(iPadアプリ)** | 現場名・日時・住所を焼き込む撮影アプリ(SwiftUI)。案件モーダルの「📷 撮影」(genbacam://)で開くと、写真を案件の「写真」へ直接送る(初回に暗証番号)。無料署名は7日で失効 | **B** | Macの `~/Documents/GenbaCamera`(Xcodeプロジェクト)。差し替えるのは `ContentView.swift`・`CameraController.swift`・`CaseUpload.swift`(と `Info.plist`) | iPadをMacにつなぎ `bash ~/genba_tools/reinstall_camera.sh --force` | **フォルダを移し、Xcodeに同じApple IDでサインイン。`~/genba_tools/reinstall_camera.sh` の中の端末IDは、新しい環境でiPadをつないで確認(スクリプトの先頭の UDID)** |
 | 現場カメラの自動入れ直し | iPad接続時、前回から1日以上たっていれば自動で署名を作り直して入れ直す | **B** | `~/genba_tools/reinstall_camera.sh`、ログ `camera_log.txt` | ログを見る。iPadのロック解除が必要なことが多い | **launchdの設定を再作成(要確認: 設定ファイルの場所)** |
-| genba-mode / pdf-note / genba-annotate / genba-upload | ファイル閲覧・PDF書き込み・撮影 | A | リポジトリ | 前の版へ戻す | なし |
+| 現場写真の取り込み (`~/fb-upload/upload-photos.js`) | iCloud「現場写真」の邸フォルダの写真を案件の「写真」へ送る(30分おき)。アプリが直接送った分は二重にしない。iCloudから降りていない写真はダウンロードしてから送る | **B** | Macの `~/fb-upload`。前の版は `upload-photos.js.bak_v3` | `photos.log` を見る | `~/fb-upload` を移し、`install-photos-job.sh` を実行 |
+| genba-mode / pdf-note / genba-annotate / genba-upload | ファイル閲覧・PDF書き込み・写真閲覧 | A | リポジトリ | 前の版へ戻す | なし |
 | bath-diagram / kitchen-diagram | 浴室・キッチン図面の作図 | A | リポジトリ | 前の版へ戻す | なし |
 | geocode_tool.html + `chiban.json.gz` | 地番から座標を出す(法務省データ → Google → 国土地理院) | A | リポジトリ(データ約7.5MB) | 前の版へ戻す | なし |
 | chiban_navi(Androidアプリ) | 地番をオフラインで座標にしてナビ | B (Flutter) | Macの `~/chiban_navi` | 要確認 | フォルダを移す。Flutter SDK が必要 |

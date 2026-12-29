@@ -1,5 +1,6 @@
 /* shared-modal.js — 共通モーダル【全即時保存版・通信履歴機能削除済・現場チェック追加・日時重複チェック強化版・連絡区分チェック追加・施工日変更定型文追加・希望日程未定オプション追加・状況連絡機能追加・下見実施チェック追加・浴室現場チェック追加(タブ切替)・浴室吊元/配管入力追加・注目理由/連絡内容メモ追加・予定日の隣にその日の下見予定一覧を表示・BOXリンク表示と今すぐ取得ボタン追加】*/
-// VERSION: 2026-12-28-001
+// VERSION: 2026-12-29-001
+// 【2026-12-29】「📷 撮影」は現場カメラ(iPad・iPhoneアプリ)を案件名入りで開く。「純正で撮影」は端末のカメラで撮って案件の「写真」に直接入れる。ウェブ版カメラは廃止
 // 【2026-12-28】仮予約と同じ案件の統合を追加。同じ日時の相手が仮予約だけの時はチェックを付けて統合できる／右の下見予定一覧の仮予約に「統合」ボタン／担当者・電話・メール・メモは案件に引き継ぐ(app_tasks/{key}/kariMerged)／閉じた仮予約は「統合済み」で kari_yoyaku_closed に残る／モーダル左上にバージョン表示
 // 【2026-12-17 v003】「PDFも見せる」は、pdf-noteの「📤 書き出し」で作った書き込み入りPDFが出る、という表示に変更
 // 【2026-12-17 v002】施工者用URLの画面に「📄 PDFも見せる」のチェックを追加(初期値OFF。ONにすると、この案件のPDFも共有ページに出る)
@@ -7,7 +8,7 @@
 // 【2026-12-16 v001】案件モーダルに「🔗 施工者用URL」ボタンを追加。押すと、この案件の写真だけをログインなしで見られる共有URL(photo-view.html?id=…)を発行/コピー/停止できる(Cloud Runの photoShareAdmin を呼ぶ)
 // 【2026-12-03 v001】CSVに施工日が無い案件(メール案件など)用に「🔨 施工日(手動)」欄を追加。入れるとtodayに通常の案件と同じく施工日順で載る(Firebase: app_tasks/{key}/manualSekouDate)。「予定日と同じ」「✕解除」ボタン付き
 // CREATED: 2026-10-10 07:40
-var MODAL_JS_VERSION = "2026-12-28-001";
+var MODAL_JS_VERSION = "2026-12-29-001";
 
 var FB_URL = "https://project-6745138395263517914-default-rtdb.firebaseio.com";
 
@@ -129,7 +130,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   var html = '<div style="font-size:10px;color:#999;text-align:left;margin-bottom:2px;">モーダル v' + MODAL_JS_VERSION + '</div>';
   html += '<div class="modal-header-info">';
   html += '<div class="modal-date-row">🔨 '+sekouStr+' | 📋 '+shitamiStr+' | 📅 '+yoteiStr+'</div>';
-  html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button> <button id="modal-share-btn" class="modal-copy-btn" style="background:#e0f7fa;border-color:#00838f;color:#006064;font-weight:bold;">🔗 施工者用URL</button></div></div>';
+  html += '<div class="modal-title-row">🏷️ '+ankenText+' <button id="modal-copy-btn" class="modal-copy-btn">コピー</button> <button id="modal-copy-name-btn" class="modal-copy-btn">名前のみコピー</button> <button id="modal-camera-btn" class="modal-copy-btn" style="background:#e8f5e9;border-color:#4caf50;color:#1b5e20;font-weight:bold;">📷 撮影</button> <button id="modal-stdcam-btn" class="modal-copy-btn" style="font-size:11px;">純正で撮影</button><input type="file" id="modal-stdcam-input" accept="image/*" capture="environment" style="display:none;"><span id="modal-stdcam-status" style="font-size:11px;color:#1b5e20;margin-left:4px;"></span> <button id="modal-note-btn" class="modal-copy-btn" style="background:#ede7f6;border-color:#5e35b1;color:#311b92;font-weight:bold;">📝 ノート</button> <button id="modal-genba-btn" class="modal-copy-btn" style="background:#fff3e0;border-color:#ef6c00;color:#e65100;font-weight:bold;">🏗 現場モード</button> <button id="modal-photos-btn" class="modal-copy-btn" style="background:#e3f2fd;border-color:#1976d2;color:#0d47a1;font-weight:bold;">🖼 写真</button> <button id="modal-share-btn" class="modal-copy-btn" style="background:#e0f7fa;border-color:#00838f;color:#006064;font-weight:bold;">🔗 施工者用URL</button></div></div>';
 
   var geoM = obj.geocode || null;
   var geoOkM = geoM && (geoM.confidence === 'exact' || geoM.confidence === 'high' || geoM.confidence === 'mid') && geoM.lat != null && geoM.lng != null;
@@ -376,14 +377,16 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
   });
   document.getElementById('modal-copy-btn').addEventListener('click',function(){var self=this;navigator.clipboard.writeText(ankenText).then(function(){self.textContent="✔";self.classList.add('copied');setTimeout(function(){self.textContent="コピー";self.classList.remove('copied');},2000);});});
 
-  // ★2026-11-06追加★ 📷 撮影：この案件を選んだ状態で現場カメラ(genba-camera.html)を新しいタブで開く。
-  // 案件名(管理名)と住所をURLで渡す。保存前の写真を持つ既存のカメラタブを上書きしないよう、毎回新しいタブで開く。
-  document.getElementById('modal-camera-btn').addEventListener('click',function(){
-    // ★2026-11-17変更★ 現場モード(genba-mode.html)のカメラ画面で開く(ノート・写真と1つのタブで切り替えられる)
-    var url='genba-mode.html?case='+encodeURIComponent(key)+'&name='+encodeURIComponent(ankenText)+'&addr='+encodeURIComponent(getSafeValModal(cols,11).replace(/\s+/g,''))+'&mode=cam';
-    var w=window.open(url,'genbaMode');
-    if(!w){location.href=url;}
+  // ★2026-12-29変更★ 📷 撮影：現場カメラ(アプリ)を案件名入りで開く。撮った写真はアプリが案件の「写真」へ送る。
+  // アプリが入っていない利用者・PCでは出さない(「純正で撮影」を使う)。
+  var camBtnM=document.getElementById('modal-camera-btn');
+  var camUkM=(typeof getUserKey==='function')?getUserKey():'';
+  var isAppleM=/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  if(!isAppleM||camUkM==='tozawa')camBtnM.style.display='none';
+  camBtnM.addEventListener('click',function(){
+    location.href='genbacam://shoot?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(ankenText)+'&uk='+encodeURIComponent(camUkM);
   });
+  initStdCameraModal(key, ankenText);
 
   // ★2026-11-08追加★ 📝 ノート：この案件の添付PDF・写真(Firebase Storage)を仮想GoodNotes(pdf-note.html)で開く。
   document.getElementById('modal-note-btn').addEventListener('click',function(){
@@ -393,7 +396,7 @@ function openCaseModal(key, obj, globalHeaders, globalTasks, fullData, firebaseD
     if(!w){location.href=url;}
   });
 
-  // ★2026-11-10追加★ 🏗 現場モード：ファイル(pdf-note)とカメラ(genba-camera)を1画面に常駐させたページ(genba-mode.html)を開く。
+  // ★2026-11-10追加★ 🏗 現場モード：ファイル(pdf-note)と写真を1画面に常駐させたページ(genba-mode.html)を開く。
   // 同じ名前のタブを使い回すので、現場では何度押しても1つのタブに集約される。
   document.getElementById('modal-genba-btn').addEventListener('click',function(){
     var url='genba-mode.html?case='+encodeURIComponent(key)+'&name='+encodeURIComponent(ankenText)+'&addr='+encodeURIComponent(getSafeValModal(cols,11).replace(/\s+/g,''));
@@ -1329,6 +1332,68 @@ function toggleMemoEdit() {
     if (preview) preview.style.display = 'block';
     btn.textContent = '✏️ 編集する';
   }
+}
+
+// ============ 📷 純正で撮影（撮った写真を案件の「写真」へ） ============
+// 保存場所と索引の形は、現場カメラアプリ・Macの取り込みと同じ(share_photos と genba_photo_index)。
+function shrinkImageModal(file, edge) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var r = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * r);
+      c.height = Math.round(img.naturalHeight * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('画像を作れません')); }, 'image/jpeg', 0.8);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('写真を読めません')); };
+    img.src = url;
+  });
+}
+
+function initStdCameraModal(caseKey, ankenText) {
+  var btn = document.getElementById('modal-stdcam-btn');
+  var input = document.getElementById('modal-stdcam-input');
+  var st = document.getElementById('modal-stdcam-status');
+  if (!btn || !input) return;
+  btn.addEventListener('click', function () {
+    ensureStorageSDKModal(function () {});
+    input.value = '';
+    input.click();
+  });
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    st.style.color = '#1b5e20';
+    st.textContent = '送信中…';
+    var uk = (typeof getUserKey === 'function') ? getUserKey() : '';
+    var d = new Date();
+    function p(n, w) { return String(n).padStart(w || 2, '0'); }
+    var day = '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+    var name = day + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '_' + p(d.getMilliseconds(), 3) + '.jpg';
+    var rel = 'share_photos/' + caseKey + '/';
+    var site = ankenText.replace(/^[【\[][^】\]]*[】\]]/, '').trim() || ankenText;
+    ensureStorageSDKModal(function () {
+      var root = firebase.storage().ref('users/' + uk + '/' + rel);
+      Promise.all([shrinkImageModal(file, 2000), shrinkImageModal(file, 480)]).then(function (b) {
+        var meta = { contentType: 'image/jpeg' };
+        return Promise.all([root.child(name).put(b[0], meta), root.child('thumb_' + name).put(b[1], meta)]);
+      }).then(function () {
+        return firebase.database().ref('users/' + uk + '/genba_photo_index/' + day + '/std_' + d.getTime()).set({
+          key: caseKey, site: site, name: name, ts: d.getTime(),
+          path: rel + name, thumbPath: rel + 'thumb_' + name, memo: '', src: 'std'
+        });
+      }).then(function () {
+        st.textContent = '✔ 案件の写真に入りました';
+      }).catch(function (err) {
+        st.style.color = '#c62828';
+        st.textContent = '送れませんでした。もう一度撮ってください(' + err.message + ')';
+      });
+    });
+  });
 }
 
 // ============ 📎 添付ファイル（Firebase Storage: users/{userKey}/case_files/{key}/） ============
